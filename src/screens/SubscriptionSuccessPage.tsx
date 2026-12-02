@@ -90,6 +90,16 @@ export function SubscriptionSuccessPage() {
       detectedTier = clinic.subscription_plan.toLowerCase();
     }
 
+    if (
+      detectedTier === 'multi' ||
+      detectedTier === 'multispecial' ||
+      detectedTier === 'multi_specialty' ||
+      detectedTier === 'multi-specialty' ||
+      detectedTier === 'multispeciality'
+    ) {
+      detectedTier = 'multispecialty';
+    }
+
     setResolvedTier(detectedTier);
     setResolvedCycle(detectedCycle);
 

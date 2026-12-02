@@ -23,6 +23,7 @@ import { PATIENT_ROLES, ADMIN_ROLES } from '../lib/types';
 import { getPasswordValidationError, assertPasswordUniqueness } from '../lib/passwordSecurity';
 import { PasswordRequirementsGuide } from '../components/PasswordRequirementsGuide';
 import { sendEmailAuthOtpCode, verifyEmailAuthOtpCode, checkRegistrationConflict } from '../lib/emailService';
+import { isClinicSubscriptionValid } from '../lib/subscriptionLifecycle';
 
 type AuthTab = 'signin' | 'register';
 
@@ -430,9 +431,8 @@ export function ClinicLoginPage() {
         // If returnUrl points to subscription setup, but the clinic's subscription is already active,
         // and it's not a special invoice/upgrade mode, DO NOT trap them in subscription setup!
         const isSubUrl = returnUrl.includes('/clinic/subscription-setup');
-        const isSpecialSubAction = returnUrl.includes('invoice=') || returnUrl.includes('mode=') || returnUrl.includes('renew=') || returnUrl.includes('upgrade=') || returnUrl.includes('view_plans=');
-        const subStatus = c?.subscription_status || u.clinic_subscription_status;
-        const activeSub = subStatus === 'active' || subStatus === 'free_plan' || subStatus === 'trial';
+        const isSpecialSubAction = returnUrl.includes('invoice=') || returnUrl.includes('mode=') || returnUrl.includes('renew=') || returnUrl.includes('upgrade=') || returnUrl.includes('view_plans=') || returnUrl.includes('plan=');
+        const activeSub = isClinicSubscriptionValid(c, u);
         
         if (!(isSubUrl && activeSub && !isSpecialSubAction)) {
           navigate(returnUrl, { replace: true });
@@ -460,9 +460,8 @@ export function ClinicLoginPage() {
         navigate('/clinic/pending-approval', { replace: true });
         return;
       }
-      // 4. Check subscription status
-      const subStatus = c?.subscription_status || u.clinic_subscription_status;
-      if (subStatus !== 'active' && subStatus !== 'free_plan' && subStatus !== 'trial') {
+      // 4. Check subscription status (valid for remaining days if cancelled)
+      if (!isClinicSubscriptionValid(c, u)) {
         navigate('/clinic/subscription-setup', { replace: true });
         return;
       }

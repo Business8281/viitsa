@@ -247,6 +247,14 @@ const RAZORPAY_PLANS: Record<string, Record<string, string>> = {
     monthly: "plan_TnqRjtV2FJcvRj", // ₹11,999/mo
     annual: "plan_To65A7RUG0xsVs",  // ₹1,19,990/yr
   },
+  multi: {
+    monthly: "plan_TnqRjtV2FJcvRj", // ₹11,999/mo
+    annual: "plan_To65A7RUG0xsVs",  // ₹1,19,990/yr
+  },
+  multispecial: {
+    monthly: "plan_TnqRjtV2FJcvRj", // ₹11,999/mo
+    annual: "plan_To65A7RUG0xsVs",  // ₹1,19,990/yr
+  },
   test: {
     monthly: "plan_To68mK4uUYtaWP", // ₹1/mo
     annual: "plan_To68mK4uUYtaWP",  // ₹1/mo
@@ -263,7 +271,21 @@ export const createClinicSubscription = onCall({ region: "asia-south1" }, async 
     throw new HttpsError("invalid-argument", "Missing clinicId.");
   }
 
-  const resolvedPlanId = planId || RAZORPAY_PLANS[tier]?.[cycle] || RAZORPAY_PLANS['clinic']['monthly'];
+  let normalizedTier = (tier || 'clinic').toLowerCase().trim();
+  if (
+    normalizedTier === 'multi' ||
+    normalizedTier === 'multispecial' ||
+    normalizedTier === 'multi_specialty' ||
+    normalizedTier === 'multi-specialty' ||
+    normalizedTier === 'multispeciality'
+  ) {
+    normalizedTier = 'multispecialty';
+  }
+  const normalizedCycle = (cycle || 'monthly').toLowerCase().trim();
+
+  // Guard against dummy/placeholder plan IDs sent from frontend (e.g. plan_solo_default, plan_multi_default)
+  const isDummyPlanId = (id?: string) => !id || id.includes('default') || id.includes('placeholder') || !id.startsWith('plan_');
+  const resolvedPlanId = (!isDummyPlanId(planId) && planId) || RAZORPAY_PLANS[normalizedTier]?.[normalizedCycle] || RAZORPAY_PLANS['clinic']['monthly'];
 
   const clinicDoc = await getDb().collection("clinics").doc(clinicId).get();
   if (!clinicDoc.exists) {
@@ -379,11 +401,11 @@ export const createClinicSubscription = onCall({ region: "asia-south1" }, async 
     const payload: any = {
       plan_id: resolvedPlanId,
       customer_notify: 1,
-      total_count: (cycle === 'annual' ? 10 : 120),
+      total_count: (normalizedCycle === 'annual' ? 10 : 120),
       notes: {
         clinic_id: clinicId,
-        tier: tier || 'clinic',
-        cycle: cycle || 'monthly',
+        tier: normalizedTier,
+        cycle: normalizedCycle,
         is_trial: (!effectiveSkipTrial).toString()
       }
     };
@@ -403,9 +425,10 @@ export const createClinicSubscription = onCall({ region: "asia-south1" }, async 
       is_trial: !effectiveSkipTrial,
       trial_already_used: trialAlreadyUsed
     };
-  } catch (error) {
+  } catch (error: any) {
     console.error("Error creating subscription:", error);
-    throw new HttpsError("internal", "Unable to create subscription.");
+    const errorMsg = error?.error?.description || error?.message || "Unable to create subscription.";
+    throw new HttpsError("internal", errorMsg);
   }
 });
 
@@ -688,6 +711,13 @@ export const razorpayWebhook = onRequest(async (req, res) => {
           razorpay_subscription_id: sub.id
         }, { merge: true });
 
+        const durationDays = cycle === 'annual' ? 365 : 30;
+        const periodEndIso = isTrial 
+          ? trialEndsAt 
+          : (sub.current_end 
+              ? new Date(sub.current_end * 1000).toISOString() 
+              : new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000).toISOString());
+
         const clinicUpdates: any = {
           subscription_status: isTrial ? "trial" : "active",
           subscription_plan: tier,
@@ -701,6 +731,7 @@ export const razorpayWebhook = onRequest(async (req, res) => {
           subscription_cancelled_at: null,
           subscription_deactivated_at: null,
           subscription_activated_at: new Date().toISOString(),
+          subscription_period_end: periodEndIso,
           subscription_updated_at: new Date().toISOString()
         };
 
@@ -739,7 +770,8 @@ export const razorpayWebhook = onRequest(async (req, res) => {
           const userUpdates: any = {
             clinic_subscription_status: isTrial ? "trial" : "active",
             subscription_plan: tier,
-            subscription_billing_cycle: cycle
+            subscription_billing_cycle: cycle,
+            subscription_period_end: periodEndIso,
           };
           if (isTrial) {
             userUpdates.trial_used = true;
@@ -1068,11 +1100,42 @@ export const razorpayWebhook = onRequest(async (req, res) => {
         // Prevents delayed cancellation webhooks for an older subscription from cancelling a newly re-subscribed plan!
         if (!clinicData.razorpay_subscription_id || clinicData.razorpay_subscription_id === sub.id) {
           const nowIso = new Date().toISOString();
+          const cycle = (clinicData.subscription_billing_cycle || sub.notes?.cycle || 'monthly').toLowerCase();
+          const durationDays = cycle === 'annual' ? 365 : 30;
+          let periodEndIso = clinicData.subscription_period_end;
+          if (!periodEndIso) {
+            if (sub.current_end) {
+              periodEndIso = new Date(sub.current_end * 1000).toISOString();
+            } else if (clinicData.trial_ends_at) {
+              periodEndIso = clinicData.trial_ends_at;
+            } else if (clinicData.subscription_activated_at) {
+              periodEndIso = new Date(new Date(clinicData.subscription_activated_at).getTime() + durationDays * 24 * 60 * 60 * 1000).toISOString();
+            } else {
+              periodEndIso = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000).toISOString();
+            }
+          }
+
+          const isFuture = new Date(periodEndIso).getTime() > Date.now();
+
           await getDb().collection("clinics").doc(clinicId).update({
             subscription_status: isHalted ? "deactivated" : "cancelled",
             subscription_cancelled_at: isHalted ? null : nowIso,
             subscription_deactivated_at: isHalted ? nowIso : null,
+            subscription_auto_renew: false,
+            subscription_period_end: periodEndIso,
+            cancel_at_period_end: isFuture,
+            cancel_effective_date: periodEndIso,
           });
+
+          // Also keep users under this clinic synchronized with the clinic document
+          const clinicUsers = await getDb().collection("users").where("clinic_id", "==", clinicId).get();
+          for (const uDoc of clinicUsers.docs) {
+            await uDoc.ref.update({
+              clinic_subscription_status: isHalted ? "deactivated" : "cancelled",
+              subscription_period_end: periodEndIso,
+              cancel_at_period_end: isFuture
+            }).catch(() => {});
+          }
 
           // WhatsApp cancellation/deactivation is canonically dispatched by onClinicSubscriptionStatusChanged trigger
           console.log(`[RazorpayWebhook] Clinic ${clinicId} subscription status set to '${isHalted ? "deactivated" : "cancelled"}'. WhatsApp notification will be canonically dispatched by onClinicSubscriptionStatusChanged.`);
@@ -1118,14 +1181,21 @@ export const razorpayWebhook = onRequest(async (req, res) => {
 
       if (clinicId) {
         if (isTestPlan) {
+          const nowIso = new Date().toISOString();
+          const cycle = (payment?.notes?.cycle || "monthly").toLowerCase();
+          const durationDays = cycle === "annual" ? 365 : 30;
+          const periodEndIso = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000).toISOString();
           const updatePayload: any = {
             last_payment_id: payment.id,
             last_payment_status: "paid",
             subscription_status: "active",
             subscription_plan: "test",
-            subscription_billing_cycle: payment?.notes?.cycle || "monthly",
-            subscription_activated_at: new Date().toISOString(),
-            subscription_updated_at: new Date().toISOString()
+            subscription_billing_cycle: cycle,
+            subscription_activated_at: nowIso,
+            subscription_period_end: periodEndIso,
+            cancel_at_period_end: false,
+            subscription_auto_renew: true,
+            subscription_updated_at: nowIso
           };
           await getDb().collection("clinics").doc(clinicId).update(updatePayload).catch(() => {});
           
@@ -1194,6 +1264,9 @@ export const razorpayWebhook = onRequest(async (req, res) => {
       } else if (urlOrId.includes("XDAYYlHQ") || plink?.amount === 1199900) {
         tier = "multispecialty";
         cycle = "monthly";
+      } else if (plink?.amount === 299900) {
+        tier = "solo";
+        cycle = "monthly";
       } else if (!tier) {
         tier = "clinic";
       }
@@ -1207,6 +1280,9 @@ export const razorpayWebhook = onRequest(async (req, res) => {
       }
 
       if (clinicId) {
+        const nowIso = new Date().toISOString();
+        const durationDays = cycle === "annual" ? 365 : 30;
+        const periodEndIso = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000).toISOString();
         await getDb().collection("subscriptions").add({
           id: plink?.id || `plink_${Date.now()}`,
           clinic_id: clinicId,
@@ -1214,7 +1290,7 @@ export const razorpayWebhook = onRequest(async (req, res) => {
           tier,
           billing_cycle: cycle,
           status: "active",
-          created_at: new Date().toISOString(),
+          created_at: nowIso,
           payment_id: payment?.id || null,
           payment_link_id: plink?.id || null,
           payment_status: "paid"
@@ -1223,7 +1299,11 @@ export const razorpayWebhook = onRequest(async (req, res) => {
           subscription_status: "active",
           subscription_plan: tier,
           subscription_billing_cycle: cycle,
-          subscription_updated_at: new Date().toISOString(),
+          subscription_activated_at: nowIso,
+          subscription_period_end: periodEndIso,
+          cancel_at_period_end: false,
+          subscription_auto_renew: true,
+          subscription_updated_at: nowIso,
           last_payment_id: payment?.id || null,
           last_payment_link_id: plink?.id || null,
           last_payment_status: "paid"

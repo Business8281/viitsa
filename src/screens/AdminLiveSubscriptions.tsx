@@ -69,12 +69,23 @@ export default function AdminLiveSubscriptions({ clinics, subscriptions = [], in
         last_admin_override_at: new Date().toISOString(),
       };
       
-      if (newStatus === 'active') updates.subscription_activated_at = now;
+      if (newStatus === 'active') {
+        updates.subscription_activated_at = now;
+        updates.subscription_period_end = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+        updates.cancel_at_period_end = false;
+      }
       if (newStatus === 'deactivated') updates.subscription_deactivated_at = now;
-      if (newStatus === 'cancelled') updates.subscription_cancelled_at = now;
+      if (newStatus === 'cancelled') {
+        updates.subscription_cancelled_at = now;
+        if (!clinic.subscription_period_end) {
+          updates.subscription_period_end = new Date().toISOString();
+        }
+      }
       if (newStatus === 'free_plan') {
         updates.subscription_activated_at = now;
         updates.subscription_plan = 'Free Tier';
+        updates.subscription_period_end = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+        updates.cancel_at_period_end = false;
       }
 
       await updateDoc(doc(db, 'clinics', clinic.clinic_id), updates);

@@ -36,6 +36,7 @@ import { formatDate, formatTime, parseDateArg } from '../lib/format';
 import { generateReadableId } from '../lib/identityResolver';
 import { 
   getSubscriptionPeriodEnd, 
+  isClinicSubscriptionValid,
   checkAndResolveSubscriptionPeriod, 
   scheduleSubscriptionPlanChange, 
   cancelScheduledPlanChange, 
@@ -1157,7 +1158,7 @@ export function SettingsScreen() {
 
             return (
               <>
-                {activeClinic.subscription_status !== 'active' && !activeClinic.cancel_at_period_end && (
+                {!periodInfo.hasActiveAccess && activeClinic.subscription_status !== 'active' && !activeClinic.cancel_at_period_end && (
                   <div className="bg-gradient-to-r from-primary to-[#0A4B3A] rounded-2xl p-5 sm:p-6 text-white flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
                     <div>
                       <h2 className="text-lg sm:text-xl font-bold">Upgrade Your Clinic Plan</h2>
@@ -1194,13 +1195,25 @@ export function SettingsScreen() {
                         <p className="text-sm text-ink-muted mt-1">
                           Status:{' '}
                           {activeClinic.subscription_status === 'cancelled' ? (
-                            <span className="font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-full text-xs uppercase tracking-wide">
-                              Cancelled
-                            </span>
+                            periodInfo.daysRemaining > 0 ? (
+                              <span className="font-semibold text-amber-800 bg-amber-100 border border-amber-300 px-2.5 py-0.5 rounded-full text-xs uppercase tracking-wide">
+                                Cancelled • Active ({periodInfo.daysRemaining} days left)
+                              </span>
+                            ) : (
+                              <span className="font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-full text-xs uppercase tracking-wide">
+                                Cancelled (Expired)
+                              </span>
+                            )
                           ) : activeClinic.cancel_at_period_end ? (
-                            <span className="font-semibold text-amber-800 bg-amber-100 border border-amber-300 px-2.5 py-0.5 rounded-full text-xs uppercase tracking-wide">
-                              Active (Cancelling on {periodInfo.formatted})
-                            </span>
+                            periodInfo.daysRemaining > 0 ? (
+                              <span className="font-semibold text-amber-800 bg-amber-100 border border-amber-300 px-2.5 py-0.5 rounded-full text-xs uppercase tracking-wide">
+                                Active (Cancelling on {periodInfo.formatted} • {periodInfo.daysRemaining} days left)
+                              </span>
+                            ) : (
+                              <span className="font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-full text-xs uppercase tracking-wide">
+                                Cancelled (Expired)
+                              </span>
+                            )
                           ) : activeClinic.change_scheduled ? (
                             <span className="font-semibold text-teal-800 bg-teal-100 border border-teal-300 px-2.5 py-0.5 rounded-full text-xs uppercase tracking-wide">
                               Active (Switching on {periodInfo.formatted})
@@ -1218,24 +1231,58 @@ export function SettingsScreen() {
                         
                         <p className="text-xs text-ink-muted mt-1.5 font-medium">
                           Billing Cycle: <strong className="text-ink capitalize">{activeClinic.subscription_billing_cycle || 'monthly'}</strong>
-                          {activeClinic.subscription_status !== 'cancelled' && (
-                            <> • Active Until: <strong className="text-primary">{periodInfo.formatted}</strong> ({periodInfo.daysRemaining} days remaining)</>
+                          {periodInfo.totalDays > 0 && (
+                            <>
+                              {' • '}
+                              Active Until: <strong className="text-primary">{periodInfo.formatted}</strong>
+                              {' • '}
+                              <strong className={periodInfo.daysRemaining > 0 ? "text-emerald-700" : "text-rose-600"}>
+                                {periodInfo.daysRemaining} {periodInfo.daysRemaining === 1 ? 'day' : 'days'} remaining
+                              </strong>
+                              {' ('}
+                              <span className="text-ink-muted">{periodInfo.daysCompleted} of {periodInfo.totalDays} days completed</span>
+                              {')'}
+                            </>
                           )}
                         </p>
 
+                        {/* Subscription Cycle Days Visual Progress Bar */}
+                        {periodInfo.totalDays > 0 && (
+                          <div className="mt-3 max-w-md">
+                            <div className="flex items-center justify-between text-[11px] font-semibold text-ink-muted mb-1">
+                              <span>{periodInfo.daysCompleted} days completed</span>
+                              <span className={periodInfo.daysRemaining > 0 ? "text-emerald-700 font-bold" : "text-rose-600 font-bold"}>
+                                {periodInfo.daysRemaining} days remaining
+                              </span>
+                            </div>
+                            <div className="w-full h-2 bg-gray-200 rounded-full overflow-hidden">
+                              <div 
+                                className={`h-full transition-all duration-500 rounded-full ${
+                                  periodInfo.isCancelled ? 'bg-amber-500' : 'bg-primary'
+                                }`}
+                                style={{ width: `${Math.min(100, Math.round((periodInfo.daysCompleted / periodInfo.totalDays) * 100))}%` }}
+                              />
+                            </div>
+                            <div className="flex items-center justify-between text-[10px] text-ink-subtle mt-0.5">
+                              <span>Started: {periodInfo.startFormatted}</span>
+                              <span>Total: {periodInfo.totalDays} days ({periodInfo.formatted})</span>
+                            </div>
+                          </div>
+                        )}
+
                         {activeClinic.trial_ends_at && activeClinic.subscription_status === 'trial' && (
-                          <p className="text-xs text-emerald-700 mt-1 font-semibold">
+                          <p className="text-xs text-emerald-700 mt-2 font-semibold">
                             Auto-Debit Mandate: Active • First charge on {formatDate(activeClinic.trial_ends_at)} via UPI/Card
                           </p>
                         )}
 
-                        {activeClinic.subscription_activated_at && activeClinic.subscription_status !== 'cancelled' && activeClinic.subscription_status !== 'trial' && (
+                        {activeClinic.subscription_activated_at && activeClinic.subscription_status !== 'trial' && (
                           <p className="text-xs text-ink-muted mt-1">
                             Activated on: {formatDate(activeClinic.subscription_activated_at)}
                           </p>
                         )}
 
-                        {activeClinic.subscription_cancelled_at && activeClinic.subscription_status === 'cancelled' && (
+                        {activeClinic.subscription_cancelled_at && (
                           <p className="text-xs text-rose-600 mt-1 font-medium">
                             Cancelled on: {formatDate(activeClinic.subscription_cancelled_at)}
                           </p>
@@ -1252,10 +1299,10 @@ export function SettingsScreen() {
                           className="btn-primary text-xs py-2 px-4 inline-flex items-center gap-1.5 shadow-sm"
                         >
                           <Zap size={14} />
-                          <span>{activeClinic.subscription_status === 'cancelled' ? 'Reactivate / Upgrade Plan' : 'Change Plan'}</span>
+                          <span>{activeClinic.subscription_status === 'cancelled' || !periodInfo.hasActiveAccess ? 'Reactivate / Upgrade Plan' : 'Change Plan'}</span>
                         </button>
 
-                        {activeClinic.subscription_status !== 'cancelled' && !activeClinic.cancel_at_period_end && (
+                        {activeClinic.subscription_status !== 'cancelled' && !activeClinic.cancel_at_period_end && periodInfo.hasActiveAccess && (
                           <button
                             type="button"
                             onClick={() => {
@@ -1274,18 +1321,18 @@ export function SettingsScreen() {
                       </div>
                     </div>
 
-                    {/* Pending Cancellation Banner */}
-                    {activeClinic.cancel_at_period_end && (
+                    {/* Active Grace Period / Pending Cancellation Banner */}
+                    {(activeClinic.cancel_at_period_end || (activeClinic.subscription_status === 'cancelled' && periodInfo.daysRemaining > 0)) && (
                       <div className="mt-4 p-4 rounded-xl border border-amber-300 bg-amber-50/90 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-amber-950 animate-fade-in">
                         <div className="flex items-start gap-3">
                           <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
                           <div>
                             <p className="text-xs font-bold uppercase tracking-wider text-amber-900">
-                              Subscription Cancellation Scheduled
+                              Subscription Cancelled • Full Dashboard Access Available for {periodInfo.daysRemaining} Remaining Days
                             </p>
                             <p className="text-xs text-amber-800 mt-0.5">
                               Your <strong>{matchedPlan.name} Plan</strong> remains <strong>100% active</strong> with all {limits.doctors_included} doctor seats and features until{' '}
-                              <strong className="underline decoration-amber-500 font-bold">{periodInfo.formatted}</strong>. Auto-renewal is turned off.
+                              <strong className="underline decoration-amber-500 font-bold">{periodInfo.formatted}</strong> ({periodInfo.daysCompleted} of {periodInfo.totalDays} days completed). Auto-renewal is turned off.
                             </p>
                             {activeClinic.cancellation_reason && (
                               <p className="text-[11px] text-amber-700 mt-1 italic">
@@ -1297,7 +1344,7 @@ export function SettingsScreen() {
                         <button
                           type="button"
                           onClick={async () => {
-                            const ok = await revertSubscriptionCancellation(activeClinic.clinic_id);
+                            const ok = await revertSubscriptionCancellation(activeClinic.clinic_id, user?.user_id);
                             if (ok) {
                               toast('Cancellation cancelled! Your subscription will continue renewing seamlessly.', 'success');
                             } else {
@@ -1494,16 +1541,31 @@ export function SettingsScreen() {
                 monthly: 'https://rzp.io/rzp/XDAYYlHQ',
                 annual: 'https://rzp.io/rzp/0PqwSVE',
               },
+              multi: {
+                monthly: 'https://rzp.io/rzp/XDAYYlHQ',
+                annual: 'https://rzp.io/rzp/0PqwSVE',
+              },
+              multispecial: {
+                monthly: 'https://rzp.io/rzp/XDAYYlHQ',
+                annual: 'https://rzp.io/rzp/0PqwSVE',
+              },
             };
 
-            const isClinicActive = activeClinic?.subscription_status === 'active' || activeClinic?.subscription_status === 'trial';
+            const isClinicActive = isClinicSubscriptionValid(activeClinic, user);
 
             const handleExecutePlanAction = (targetTier: string, targetCycle: 'monthly' | 'annual') => {
               const TIER_ORDER: Record<string, number> = { solo: 1, clinic: 2, multispecialty: 3, hospital: 4 };
               const currentPlanCode = ((activeClinic?.subscription_plan as string) || 'solo').toLowerCase();
               const currentBillingCycle = (((activeClinic as any)?.subscription_billing_cycle as string) || 'monthly').toLowerCase();
               
-              if (isClinicActive && currentPlanCode === targetTier.toLowerCase() && currentBillingCycle === targetCycle.toLowerCase()) {
+              if (isClinicActive && !activeClinic?.cancel_at_period_end && activeClinic?.subscription_status !== 'cancelled' && currentPlanCode === targetTier.toLowerCase() && currentBillingCycle === targetCycle.toLowerCase()) {
+                return;
+              }
+
+              if (!isClinicActive || activeClinic?.subscription_status === 'cancelled' || activeClinic?.cancel_at_period_end) {
+                // Clinic is inactive, expired, or cancelled - direct to subscription checkout to reactivate or purchase new plan
+                navigate(`/clinic/subscription-setup?plan=${targetTier}&cycle=${targetCycle}`);
+                setChangePlanModalOpen(false);
                 return;
               }
 

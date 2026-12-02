@@ -1342,7 +1342,7 @@ export const onDoctorVerificationStatusChanged = onDocumentUpdated(
 // ============================================================================
 // RAZORPAY ORDERS & PAYMENT VERIFICATION
 // ============================================================================
-export const createRazorpayOrder = onCall(async (request) => {
+export const createRazorpayOrder = onCall({ region: "asia-south1" }, async (request) => {
   const razorpay = new Razorpay({
     key_id: process.env.RAZORPAY_KEY_ID || "",
     key_secret: process.env.RAZORPAY_KEY_SECRET || "",
@@ -1371,7 +1371,7 @@ export const createRazorpayOrder = onCall(async (request) => {
   }
 });
 
-export const verifyRazorpayPayment = onCall(async (request) => {
+export const verifyRazorpayPayment = onCall({ region: "asia-south1" }, async (request) => {
   const {
     razorpay_order_id,
     razorpay_subscription_id,
@@ -1471,8 +1471,17 @@ export const verifyRazorpayPayment = onCall(async (request) => {
   }
 
   // Calculate plan details and period end
-  const activePlan = (plan || tier || "clinic").toLowerCase();
-  const activeCycle = (billing_cycle || cycle || "monthly").toLowerCase();
+  let activePlan = (plan || tier || "clinic").toLowerCase().trim();
+  if (
+    activePlan === "multi" || 
+    activePlan === "multispecial" || 
+    activePlan === "multi_specialty" || 
+    activePlan === "multi-specialty" || 
+    activePlan === "multispeciality"
+  ) {
+    activePlan = "multispecialty";
+  }
+  const activeCycle = (billing_cycle || cycle || "monthly").toLowerCase().trim();
   const isTrial = Boolean(is_trial);
   const durationDays = isTrial ? 30 : activeCycle === "annual" ? 365 : 30;
   const now = new Date();
@@ -1523,6 +1532,7 @@ export const verifyRazorpayPayment = onCall(async (request) => {
       clinic_subscription_status: isTrial ? "trial" : "active",
       subscription_plan: activePlan,
       subscription_billing_cycle: activeCycle,
+      subscription_period_end: periodEndIso,
       plan: activePlan,
       billing_cycle: activeCycle,
       updated_at: nowIso,

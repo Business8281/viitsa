@@ -7,6 +7,7 @@ import { SectionErrorBoundary } from './components/SectionErrorBoundary';
 import type { Role } from './lib/types';
 import { clearAllViitsaCaches } from './lib/cacheCleaner';
 import { auth } from './lib/firebase';
+import { isClinicSubscriptionValid } from './lib/subscriptionLifecycle';
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean; error: Error | null }> {
   constructor(props: { children: ReactNode }) {
@@ -150,8 +151,7 @@ const isClinicVerified = (u?: any, c?: any) => {
   return status === 'approved' || status === 'verified';
 };
 const isClinicSubActive = (u?: any, c?: any) => {
-  const status = c?.subscription_status || u?.clinic_subscription_status;
-  return status === 'active' || status === 'free_plan' || status === 'trial';
+  return isClinicSubscriptionValid(c, u);
 };
 
 /** Redirects unauthenticated or unapproved clinic users */
@@ -185,8 +185,8 @@ function ClinicProtectedRoute({ children }: { children: React.ReactNode }) {
     if (!isClinicVerified(user, clinic)) {
       return <Navigate to="/clinic/pending-approval" replace />;
     }
-    const subStatus = clinic?.subscription_status || user.clinic_subscription_status;
-    if (subStatus === 'deactivated' || subStatus === 'cancelled' || subStatus === 'payment_failed') {
+    // Ensure clinic has active dashboard access (including cancelled plans with remaining days)
+    if (!isClinicSubActive(user, clinic)) {
       return <Navigate to="/clinic/subscription-setup" replace />;
     }
   } else if (CLINIC_ROLES.includes(user.role)) {
@@ -332,18 +332,17 @@ function ClinicSubscriptionRoute() {
   
   const searchParams = new URLSearchParams(location.search);
   const isPayingInvoice = searchParams.has('invoice');
-  const isExplicitManage = searchParams.has('mode') || searchParams.has('renew') || searchParams.has('upgrade') || searchParams.has('view_plans') || searchParams.has('plans');
+  const isExplicitManage = searchParams.has('mode') || searchParams.has('renew') || searchParams.has('upgrade') || searchParams.has('view_plans') || searchParams.has('plans') || searchParams.has('plan');
   const subStatus = clinic?.subscription_status || user.clinic_subscription_status;
-  const isDeactivatedOrFailed = subStatus === 'deactivated' || subStatus === 'cancelled' || subStatus === 'payment_failed';
+  const isDeactivatedOrFailed = subStatus === 'deactivated' || subStatus === 'payment_failed';
+  const isSubActive = isClinicSubActive(user, clinic);
 
-  if (!isPayingInvoice && !isExplicitManage && !isDeactivatedOrFailed) {
+  if (!isPayingInvoice && !isExplicitManage && !isDeactivatedOrFailed && isSubActive) {
     if (!isClinicVerified(user, clinic)) {
       return <Navigate to="/clinic/pending-approval" replace />;
     }
-    // If clinic subscription is already active, direct them directly to clinic dashboard!
-    if (isClinicSubActive(user, clinic)) {
-      return <Navigate to="/clinic/dashboard" replace />;
-    }
+    // If clinic subscription is still active (including cancelled plans with remaining days), direct them directly to clinic dashboard!
+    return <Navigate to="/clinic/dashboard" replace />;
   }
   
   return (

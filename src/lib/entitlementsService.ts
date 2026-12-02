@@ -24,6 +24,8 @@ export const DEFAULT_PLANS: SubscriptionPlan[] = [
     description: 'Test plan for live invoice generation and WhatsApp delivery testing.',
     popular: false,
     is_active: true,
+    razorpay_plan_id_monthly: 'plan_To68mK4uUYtaWP',
+    razorpay_plan_id_annual: 'plan_To68mK4uUYtaWP',
     limits: {
       doctors_included: 5,
       staff_seats_included: 10,
@@ -57,6 +59,8 @@ export const DEFAULT_PLANS: SubscriptionPlan[] = [
     description: 'Single-doctor practices, independent consultants, and new clinics getting started.',
     popular: false,
     is_active: true,
+    razorpay_plan_id_monthly: 'plan_TkvpQ2LluCpPIu',
+    razorpay_plan_id_annual: 'plan_To64LXDx5Iy6r3',
     limits: {
       doctors_included: 1,
       staff_seats_included: 3,
@@ -90,6 +94,8 @@ export const DEFAULT_PLANS: SubscriptionPlan[] = [
     description: 'Growing clinics with multiple doctors needing streamlined queues and automated WhatsApp.',
     popular: true,
     is_active: true,
+    razorpay_plan_id_monthly: 'plan_TnqRGsRhOR9VyR',
+    razorpay_plan_id_annual: 'plan_To63wETrhPn4gF',
     limits: {
       doctors_included: 3,
       staff_seats_included: 6,
@@ -123,6 +129,8 @@ export const DEFAULT_PLANS: SubscriptionPlan[] = [
     description: 'Polyclinics and busy specialty centres running multiple departments and multiple branches.',
     popular: false,
     is_active: true,
+    razorpay_plan_id_monthly: 'plan_TnqRjtV2FJcvRj',
+    razorpay_plan_id_annual: 'plan_To65A7RUG0xsVs',
     limits: {
       doctors_included: 8,
       staff_seats_included: 20,

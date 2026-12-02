@@ -13,61 +13,179 @@ export interface SubscriptionPeriodInfo {
   date: Date;
   iso: string;
   formatted: string;
+  startDate: Date;
+  startIso: string;
+  startFormatted: string;
+  totalDays: number;
+  daysCompleted: number;
   daysRemaining: number;
+  isPeriodActive: boolean;
+  isCancelled: boolean;
+  hasActiveAccess: boolean;
 }
 
 /**
- * Computes the exact expiration/renewal date of the current subscription period.
- * Fallbacks accurately to trial period or activated date + cycle duration (30 days for monthly, 365 days for annual).
+ * Computes the exact expiration/renewal date and active cycle dates of the subscription period.
+ * Accurately tracks days completed, days remaining, and whether dashboard access remains valid.
+ * For cancelled subscriptions, access remains fully valid for all remaining days until the period ends.
  */
-export function getSubscriptionPeriodEnd(clinic: Partial<Clinic> | null | undefined): SubscriptionPeriodInfo {
+export function getSubscriptionPeriodEnd(
+  clinic: Partial<Clinic> | null | undefined,
+  user?: any
+): SubscriptionPeriodInfo {
   const now = new Date();
+  const subStatus = clinic?.subscription_status || user?.clinic_subscription_status;
+  const isCancelled = subStatus === 'cancelled' || Boolean(clinic?.cancel_at_period_end);
+  const cycle = (clinic?.subscription_billing_cycle || (clinic as any)?.billing_cycle || user?.subscription_billing_cycle || 'monthly').toLowerCase();
+  const defaultDurationDays = cycle === 'annual' ? 365 : 30;
+
+  // Detect whether this clinic has any subscription history
+  const hasSubHistory = Boolean(
+    clinic?.subscription_activated_at ||
+    clinic?.subscription_period_end ||
+    clinic?.cancel_effective_date ||
+    clinic?.trial_ends_at ||
+    clinic?.subscription_cancelled_at ||
+    clinic?.last_payment_id ||
+    subStatus === 'active' ||
+    subStatus === 'free_plan' ||
+    subStatus === 'trial' ||
+    subStatus === 'cancelled'
+  );
+
   let endDate: Date | null = null;
+  let startDate: Date | null = null;
 
   try {
+    // 1. Period End Resolution
     if (clinic?.subscription_period_end) {
       const parsed = parseDateArg(clinic.subscription_period_end);
       if (!isNaN(parsed.getTime())) endDate = parsed;
     }
 
-    if (!endDate && clinic?.subscription_status === 'trial' && clinic?.trial_ends_at) {
-      const parsed = parseDateArg(clinic.trial_ends_at);
+    if (!endDate && user?.subscription_period_end) {
+      const parsed = parseDateArg(user.subscription_period_end);
       if (!isNaN(parsed.getTime())) endDate = parsed;
     }
 
-    if (!endDate && clinic?.subscription_activated_at) {
-      const actDate = parseDateArg(clinic.subscription_activated_at);
-      if (!isNaN(actDate.getTime())) {
-        const cycle = (clinic.subscription_billing_cycle || 'monthly').toLowerCase();
-        const durationDays = cycle === 'annual' ? 365 : 30;
-        const computed = new Date(actDate.getTime() + durationDays * 24 * 60 * 60 * 1000);
-        if (!isNaN(computed.getTime())) endDate = computed;
+    if (!endDate && clinic?.cancel_effective_date) {
+      const parsed = parseDateArg(clinic.cancel_effective_date);
+      if (!isNaN(parsed.getTime())) endDate = parsed;
+    }
+
+    if (!endDate && user?.cancel_effective_date) {
+      const parsed = parseDateArg(user.cancel_effective_date);
+      if (!isNaN(parsed.getTime())) endDate = parsed;
+    }
+
+    if (!endDate && (subStatus === 'trial' || clinic?.trial_ends_at || user?.trial_ends_at)) {
+      const trialEnd = clinic?.trial_ends_at || user?.trial_ends_at;
+      if (trialEnd) {
+        const parsed = parseDateArg(trialEnd);
+        if (!isNaN(parsed.getTime())) endDate = parsed;
       }
     }
+
+    if (!endDate && (clinic?.subscription_activated_at || user?.subscription_activated_at)) {
+      const actDate = parseDateArg(clinic?.subscription_activated_at || user?.subscription_activated_at);
+      if (!isNaN(actDate.getTime())) {
+        endDate = new Date(actDate.getTime() + defaultDurationDays * 24 * 60 * 60 * 1000);
+      }
+    }
+
+    if (!endDate && (clinic?.subscription_cancelled_at || user?.subscription_cancelled_at)) {
+      const cancDate = parseDateArg(clinic?.subscription_cancelled_at || user?.subscription_cancelled_at);
+      if (!isNaN(cancDate.getTime())) {
+        endDate = new Date(cancDate.getTime() + defaultDurationDays * 24 * 60 * 60 * 1000);
+      }
+    }
+
+    // 2. Period Start Resolution
+    if (clinic?.subscription_activated_at) {
+      const actDate = parseDateArg(clinic.subscription_activated_at);
+      if (!isNaN(actDate.getTime())) startDate = actDate;
+    }
+    if (!startDate && (clinic as any)?.trial_started_at) {
+      const trStart = parseDateArg((clinic as any).trial_started_at);
+      if (!isNaN(trStart.getTime())) startDate = trStart;
+    }
+    if (!startDate && clinic?.created_at) {
+      const crDate = parseDateArg(clinic.created_at);
+      if (!isNaN(crDate.getTime())) startDate = crDate;
+    }
   } catch (err) {
-    console.warn('Error computing subscription period end date:', err);
+    console.warn('Error computing subscription period dates:', err);
   }
 
-  // Safe fallback to 30 days from now if missing or invalid
+  // Clinic has never subscribed -> No active access
+  if (!hasSubHistory && !endDate) {
+    const fallbackDate = new Date(now.getTime());
+    return {
+      date: fallbackDate,
+      iso: fallbackDate.toISOString(),
+      formatted: '—',
+      startDate: fallbackDate,
+      startIso: fallbackDate.toISOString(),
+      startFormatted: '—',
+      totalDays: 0,
+      daysCompleted: 0,
+      daysRemaining: 0,
+      isPeriodActive: false,
+      isCancelled: false,
+      hasActiveAccess: false
+    };
+  }
+
+  // Safe fallback to duration days from now if missing or invalid
   if (!endDate || isNaN(endDate.getTime())) {
-    endDate = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+    endDate = new Date(now.getTime() + defaultDurationDays * 24 * 60 * 60 * 1000);
   }
 
-  // If the computed end date is in the past for an active plan, ensure it projects to the next cycle end
-  if (endDate.getTime() < now.getTime() && clinic?.subscription_status === 'active') {
-    const cycle = (clinic.subscription_billing_cycle || 'monthly').toLowerCase();
-    const durationDays = cycle === 'annual' ? 365 : 30;
-    endDate = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
+  // For active non-cancelled plans whose end date elapsed without cancellation, project to current cycle end
+  if (endDate.getTime() < now.getTime() && subStatus === 'active' && !isCancelled) {
+    endDate = new Date(now.getTime() + defaultDurationDays * 24 * 60 * 60 * 1000);
   }
 
+  // Bounded start date relative to end date:
+  // For any billing cycle, the cycle start date cannot precede (endDate - duration - 1 day)
+  // or be >= endDate. This prevents stale clinic registration dates or unlinked trials from
+  // ballooning total cycle days.
+  const minValidStartDate = new Date(endDate.getTime() - (defaultDurationDays + 1) * 24 * 60 * 60 * 1000);
+  if (!startDate || isNaN(startDate.getTime()) || startDate.getTime() < minValidStartDate.getTime() || startDate.getTime() >= endDate.getTime()) {
+    startDate = new Date(endDate.getTime() - defaultDurationDays * 24 * 60 * 60 * 1000);
+  }
+
+  // Total duration in days
+  const diffDays = Math.round((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
+  const totalDays = Math.max(1, diffDays > 0 ? diffDays : defaultDurationDays);
+
+  // Remaining days calculation
   const msRemaining = Math.max(0, endDate.getTime() - now.getTime());
-  const daysRemaining = Math.max(0, Math.ceil(msRemaining / (1000 * 60 * 60 * 24)));
+  const daysRemaining = Math.min(totalDays, Math.ceil(msRemaining / (1000 * 60 * 60 * 24)));
+
+  // Completed days calculation
+  const msElapsed = Math.max(0, now.getTime() - startDate.getTime());
+  const daysCompleted = Math.min(totalDays, Math.max(0, Math.floor(msElapsed / (1000 * 60 * 60 * 24))));
+
+  const isPeriodActive = daysRemaining > 0 && now.getTime() < endDate.getTime();
+
+  // Access validation rule:
+  // - Deactivated, payment failed, or suspended -> no access
+  // - Cancelled (or cancel_at_period_end) -> access ONLY while period is active and daysRemaining > 0!
+  // - Active or free plan -> active access
+  // - Trial -> active while trial period is active and uncompleted
+  const hasActiveAccess =
+    subStatus === 'deactivated' || subStatus === 'payment_failed' || subStatus === 'suspended' ? false :
+    isCancelled ? (isPeriodActive && daysRemaining > 0) :
+    subStatus === 'active' || subStatus === 'free_plan' ? true :
+    subStatus === 'trial' ? (isPeriodActive && clinic?.trial_completed !== true) :
+    false;
 
   let iso = '';
   try {
     iso = endDate.toISOString();
   } catch {
-    iso = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
+    iso = new Date(now.getTime() + defaultDurationDays * 24 * 60 * 60 * 1000).toISOString();
   }
 
   let formatted = '';
@@ -81,12 +199,72 @@ export function getSubscriptionPeriodEnd(clinic: Partial<Clinic> | null | undefi
     formatted = '—';
   }
 
+  let startIso = '';
+  try {
+    startIso = startDate.toISOString();
+  } catch {
+    startIso = '';
+  }
+
+  let startFormatted = '';
+  try {
+    startFormatted = startDate.toLocaleDateString('en-IN', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric'
+    });
+  } catch {
+    startFormatted = '—';
+  }
+
   return {
     date: endDate,
     iso,
     formatted,
-    daysRemaining
+    startDate,
+    startIso,
+    startFormatted,
+    totalDays,
+    daysCompleted,
+    daysRemaining,
+    isPeriodActive,
+    isCancelled,
+    hasActiveAccess
   };
+}
+
+/**
+ * Validates whether a clinic has active dashboard access.
+ * Returns true if:
+ * 1. Plan status is 'active' or 'free_plan'.
+ * 2. Plan status is 'trial' and trial period is still running.
+ * 3. Plan status is 'cancelled' (or cancel_at_period_end) and remaining days > 0.
+ * Returns false if plan is deactivated, payment failed, or cancelled and expired (0 days remaining).
+ */
+export function isClinicSubscriptionValid(
+  clinic: any,
+  user?: any
+): boolean {
+  if (!clinic && !user) return false;
+
+  // Defensive: if arguments were passed in reverse order (user, clinic), normalize safely
+  let targetClinic = clinic;
+  let targetUser = user;
+  if (clinic && clinic.role && (clinic.user_id || clinic.uid) && user && (user.clinic_id || user.subscription_status)) {
+    targetClinic = user;
+    targetUser = clinic;
+  }
+
+  const status = targetClinic?.subscription_status || targetUser?.clinic_subscription_status;
+
+  if (status === 'deactivated' || status === 'payment_failed' || status === 'suspended') {
+    return false;
+  }
+
+  // Canonical determination via getSubscriptionPeriodEnd
+  // Properly honors cancelled plans with daysRemaining > 0, while correctly expiring them at 0 days
+  const periodInfo = getSubscriptionPeriodEnd(targetClinic, targetUser);
+  return periodInfo.hasActiveAccess;
 }
 
 /**
@@ -111,13 +289,16 @@ export async function checkAndResolveSubscriptionPeriod(clinic: Clinic, userId?:
         await updateDoc(doc(db, 'clinics', clinic.clinic_id), {
           subscription_status: 'cancelled',
           cancel_at_period_end: false,
+          subscription_period_end: cancelTarget.toISOString(),
           subscription_cancelled_at: nowIso,
           subscription_updated_at: nowIso
         });
 
         if (userId) {
           await updateDoc(doc(db, 'users', userId), {
-            clinic_subscription_status: 'cancelled'
+            clinic_subscription_status: 'cancelled',
+            subscription_period_end: cancelTarget.toISOString(),
+            cancel_at_period_end: false
           }).catch(() => {});
         }
         return true;
@@ -426,7 +607,7 @@ export async function scheduleSubscriptionCancellation(
 /**
  * Reverts / undoes a scheduled cancellation, restoring auto-renewal and keeping the subscription active.
  */
-export async function revertSubscriptionCancellation(clinicId: string): Promise<boolean> {
+export async function revertSubscriptionCancellation(clinicId: string, userId?: string | null): Promise<boolean> {
   try {
     const nowIso = new Date().toISOString();
     await updateDoc(doc(db, 'clinics', clinicId), {
@@ -438,6 +619,11 @@ export async function revertSubscriptionCancellation(clinicId: string): Promise<
       subscription_status: 'active',
       subscription_updated_at: nowIso
     });
+    if (userId) {
+      await updateDoc(doc(db, 'users', userId), {
+        clinic_subscription_status: 'active'
+      }).catch(() => {});
+    }
     return true;
   } catch (err) {
     console.error('Error reverting cancellation:', err);

@@ -1,7 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Users, Clock, Wallet, Activity, Siren, Pill, AlertTriangle, CalendarClock, TrendingUp, CheckCircle, Play, Radio, Receipt } from 'lucide-react';
 import { useClinicData } from '../lib/useClinicData';
+import { useAuth } from '../lib/auth';
+import { getSubscriptionPeriodEnd, checkAndResolveSubscriptionPeriod } from '../lib/subscriptionLifecycle';
 import { BarChart } from '../components/Charts';
 import { EmptyState, SectionHeader, Loading } from '../components/ui';
 import { formatRs, formatTime, statusBadgeClass, localDateISO, isSameDay, parseDateArg, matchesDateRange, type DateRangePreset } from '../lib/format';
@@ -47,7 +49,18 @@ function MetricCard({
 }
 
 export function DashboardScreen() {
+  const { clinic, user } = useAuth();
   const { patients, todayAppointments, appointments, bills, inventory, urgentQueue, criticalInventory, loading } = useClinicData();
+
+  const subPeriod = useMemo(() => {
+    return getSubscriptionPeriodEnd(clinic, user);
+  }, [clinic, user]);
+
+  useEffect(() => {
+    if (clinic) {
+      checkAndResolveSubscriptionPeriod(clinic, user?.user_id).catch(() => {});
+    }
+  }, [clinic?.clinic_id, user?.user_id]);
 
   const getBillAmount = (b: any): number => {
     const raw = b.amount !== undefined && b.amount !== null && b.amount !== '' ? b.amount : (b.total !== undefined && b.total !== null && b.total !== '' ? b.total : (b.subtotal ?? 0));
@@ -286,6 +299,31 @@ export function DashboardScreen() {
           <p className="text-sm font-semibold text-danger flex-1">
             {urgentQueue.length} urgent patient{urgentQueue.length > 1 ? 's' : ''} in queue — moved to top of triage.
           </p>
+        </div>
+      )}
+
+      {/* Cancelled plan with remaining days grace banner */}
+      {subPeriod.isCancelled && subPeriod.daysRemaining > 0 && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-amber-950 shadow-sm animate-slide-up">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="p-2 bg-amber-100 rounded-lg text-amber-700 shrink-0">
+              <CalendarClock size={20} />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-bold uppercase tracking-wide text-amber-900">
+                Subscription Cancelled • {subPeriod.daysRemaining} {subPeriod.daysRemaining === 1 ? 'Day' : 'Days'} Remaining
+              </p>
+              <p className="text-xs text-amber-800 mt-0.5">
+                Full dashboard access remains unlocked for remaining days until <strong>{subPeriod.formatted}</strong> ({subPeriod.daysCompleted} of {subPeriod.totalDays} days completed).
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/clinic/settings?tab=billing"
+            className="text-xs font-bold bg-white hover:bg-amber-100/60 border border-amber-300 text-amber-900 px-3.5 py-2 rounded-lg transition-colors whitespace-nowrap self-start sm:self-auto shrink-0 shadow-xs"
+          >
+            Manage Subscription
+          </Link>
         </div>
       )}
 

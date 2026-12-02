@@ -9,7 +9,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "typecheck": "tsc -b",
-    "test": "node scripts/verify-clinic-isolation.js"
+    "test": "node scripts/verify-clinic-isolation.js && node scripts/verify-r2-subscription.js && node scripts/verify-cancellation-lifecycle.js"
   },
   "dependencies": {
     "@sentry/react": "^10.75.0",

@@ -6,7 +6,7 @@ import { useToast } from '../lib/toast';
 interface RazorpaySubscriptionButtonProps {
   clinicId: string;
   planId?: string;
-  tier?: 'solo' | 'clinic' | 'multispecialty' | 'test';
+  tier?: 'solo' | 'clinic' | 'multispecialty' | 'test' | string;
   cycle?: 'monthly' | 'annual';
   buttonText?: string;
   className?: string;
@@ -64,14 +64,24 @@ export function RazorpaySubscriptionButton({
     const functions = getFunctions(app, "asia-south1");
 
     try {
+      // Normalize tier to handle aliases
+      const rawTier = (tier || 'clinic').toLowerCase().trim();
+      const normalizedTier = (
+        rawTier === 'multi' ||
+        rawTier === 'multispecial' ||
+        rawTier === 'multi_specialty' ||
+        rawTier === 'multi-specialty' ||
+        rawTier === 'multispeciality'
+      ) ? 'multispecialty' : rawTier;
+
       // 1. Create subscription on backend with tier & cycle
       const createSubscription = httpsCallable(functions, 'createClinicSubscription');
-      const isTestTier = tier === 'test';
+      const isTestTier = normalizedTier === 'test';
       const subResult = await createSubscription({ 
         clinicId, 
         planId: planId || (isTestTier ? 'plan_To68mK4uUYtaWP' : undefined), 
         skipTrial: isTestTier ? true : skipTrial,
-        tier,
+        tier: normalizedTier,
         cycle,
         phone: prefillContact,
         email: prefillEmail

@@ -10,6 +10,34 @@ import { ViitsaLogo } from '../components/ViitsaLogo';
 import { RazorpaySubscriptionButton } from '../components/RazorpaySubscriptionButton';
 import { buildSubscriptionActivatedHtml } from '../lib/emailService';
 import { sendWhatsAppClinicTrialActivated, sendWhatsAppClinicSubInvoice } from '../lib/whatsappClientService';
+import { isClinicSubscriptionValid, checkAndResolveSubscriptionPeriod } from '../lib/subscriptionLifecycle';
+
+export const RAZORPAY_TIER_PLANS: Record<string, Record<'monthly' | 'annual', string>> = {
+  solo: {
+    monthly: import.meta.env.VITE_RAZORPAY_PLAN_ID_SOLO || 'plan_TkvpQ2LluCpPIu',
+    annual: import.meta.env.VITE_RAZORPAY_PLAN_ID_SOLO_ANNUAL || 'plan_To64LXDx5Iy6r3',
+  },
+  clinic: {
+    monthly: import.meta.env.VITE_RAZORPAY_PLAN_ID_CLINIC || 'plan_TnqRGsRhOR9VyR',
+    annual: import.meta.env.VITE_RAZORPAY_PLAN_ID_CLINIC_ANNUAL || 'plan_To63wETrhPn4gF',
+  },
+  multispecialty: {
+    monthly: import.meta.env.VITE_RAZORPAY_PLAN_ID_MULTI || 'plan_TnqRjtV2FJcvRj',
+    annual: import.meta.env.VITE_RAZORPAY_PLAN_ID_MULTI_ANNUAL || 'plan_To65A7RUG0xsVs',
+  },
+  multi: {
+    monthly: import.meta.env.VITE_RAZORPAY_PLAN_ID_MULTI || 'plan_TnqRjtV2FJcvRj',
+    annual: import.meta.env.VITE_RAZORPAY_PLAN_ID_MULTI_ANNUAL || 'plan_To65A7RUG0xsVs',
+  },
+  multispecial: {
+    monthly: import.meta.env.VITE_RAZORPAY_PLAN_ID_MULTI || 'plan_TnqRjtV2FJcvRj',
+    annual: import.meta.env.VITE_RAZORPAY_PLAN_ID_MULTI_ANNUAL || 'plan_To65A7RUG0xsVs',
+  },
+  test: {
+    monthly: 'plan_To68mK4uUYtaWP',
+    annual: 'plan_To68mK4uUYtaWP',
+  },
+};
 
 export function ClinicSubscriptionSetupPage() {
   const { user, clinic } = useAuth();
@@ -30,7 +58,9 @@ export function ClinicSubscriptionSetupPage() {
     : '30 Days from activation';
 
   const hasActuallyCompletedTrial = Boolean(clinic?.trial_completed === true && !isTrialPeriodStillRunning);
-  const isPaidActive = clinic?.subscription_status === 'active' || clinic?.subscription_status === 'free_plan' || user?.clinic_subscription_status === 'active' || user?.clinic_subscription_status === 'free_plan';
+  const isCancelledOrExpiring = Boolean(clinic?.cancel_at_period_end || clinic?.subscription_status === 'cancelled');
+  const isSubValid = isClinicSubscriptionValid(clinic, user);
+  const isPaidActive = (clinic?.subscription_status === 'active' || clinic?.subscription_status === 'free_plan') && !isCancelledOrExpiring && isSubValid;
 
   // A clinic has an active trial ONLY if they have authorized their subscription mandate (trial_activated === true)
   // Merely being on the onboarding setup page does NOT mean trial is active yet!
@@ -39,9 +69,17 @@ export function ClinicSubscriptionSetupPage() {
     clinic?.trial_activated === true &&
     (clinic as any)?.razorpay_subscription_id &&
     !hasActuallyCompletedTrial &&
-    !isPaidActive
+    !isPaidActive &&
+    isSubValid
   );
-  const isAlreadySubscribed = isTrialActive || isPaidActive;
+  const isAlreadySubscribed = isSubValid;
+
+  // Resolve any pending scheduled cancellations if expired
+  useEffect(() => {
+    if (clinic) {
+      checkAndResolveSubscriptionPeriod(clinic, user?.user_id).catch(() => {});
+    }
+  }, [clinic?.clinic_id, user?.user_id]);
 
   // Eligible for 30-day free trial as long as not already a paid active subscriber, hasn't completed trial, and not paying an invoice
   const isTrialEligible = !isPaidActive && !hasActuallyCompletedTrial && !invoiceId;
@@ -50,13 +88,22 @@ export function ClinicSubscriptionSetupPage() {
   const [success, setSuccess] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
-  const [selectedTier, setSelectedTier] = useState<'solo' | 'clinic' | 'multispecialty' | 'test'>('clinic');
-  const [selectedCycle, setSelectedCycle] = useState<'monthly' | 'annual'>('monthly');
+  const initialTierParam = (searchParams.get('plan') || searchParams.get('tier') || clinic?.subscription_plan || 'clinic').toLowerCase();
+  const validTier: 'solo' | 'clinic' | 'multispecialty' | 'test' = 
+    initialTierParam === 'solo' ? 'solo' :
+    initialTierParam === 'multispecialty' || initialTierParam === 'multi' || initialTierParam === 'multispecial' || initialTierParam === 'multi_specialty' || initialTierParam === 'multi-specialty' || initialTierParam === 'multispeciality' ? 'multispecialty' :
+    initialTierParam === 'test' ? 'test' : 'clinic';
+
+  const initialCycleParam = (searchParams.get('cycle') || searchParams.get('billing_cycle') || (clinic as any)?.subscription_billing_cycle || 'monthly').toLowerCase();
+  const validCycle: 'monthly' | 'annual' = initialCycleParam === 'annual' ? 'annual' : 'monthly';
+
+  const [selectedTier, setSelectedTier] = useState<'solo' | 'clinic' | 'multispecialty' | 'test'>(validTier);
+  const [selectedCycle, setSelectedCycle] = useState<'monthly' | 'annual'>(validCycle);
 
   // If already subscribed and not explicitly managing, viewing plans, or paying an invoice, auto-forward to dashboard
   useEffect(() => {
     const searchParams = new URLSearchParams(window.location.search);
-    const isExplicitManage = searchParams.has('mode') || searchParams.has('renew') || searchParams.has('upgrade') || searchParams.has('view_plans') || searchParams.has('plans') || searchParams.has('invoice');
+    const isExplicitManage = searchParams.has('mode') || searchParams.has('renew') || searchParams.has('upgrade') || searchParams.has('view_plans') || searchParams.has('plans') || searchParams.has('invoice') || searchParams.has('plan');
     if (isAlreadySubscribed && !isExplicitManage && !showSwitchPlans) {
       navigate('/clinic/dashboard', { replace: true });
     }
@@ -582,7 +629,7 @@ export function ClinicSubscriptionSetupPage() {
                   priceMonthly: '₹2,999',
                   priceAnnual: '₹29,990',
                   limits: ['1 Doctor included', '3 Staff seats', '1 Location', '300 AI Intakes / mo', '800 WhatsApp / mo', 'Unlimited document storage'],
-                  planId: import.meta.env.VITE_RAZORPAY_PLAN_ID_SOLO || 'plan_solo_default'
+                  planId: RAZORPAY_TIER_PLANS['solo'][selectedCycle]
                 },
                 {
                   id: 'clinic' as const,
@@ -592,7 +639,7 @@ export function ClinicSubscriptionSetupPage() {
                   priceAnnual: '₹59,990',
                   popular: true,
                   limits: ['Up to 3 Doctors', '6 Staff seats', '1 Location', '1,000 AI Intakes / mo', '2,500 WhatsApp / mo', 'Unlimited document storage'],
-                  planId: import.meta.env.VITE_RAZORPAY_PLAN_ID_CLINIC || import.meta.env.VITE_RAZORPAY_PLAN_ID_PRO || 'plan_TkvpQ2LluCpPIu'
+                  planId: RAZORPAY_TIER_PLANS['clinic'][selectedCycle]
                 },
                 {
                   id: 'multispecialty' as const,
@@ -601,7 +648,7 @@ export function ClinicSubscriptionSetupPage() {
                   priceMonthly: '₹11,999',
                   priceAnnual: '₹1,19,990',
                   limits: ['Up to 8 Doctors', '20 Staff seats', '1 Location', '2,000 AI Intakes / mo', '5,000 WhatsApp / mo', 'Unlimited document storage'],
-                  planId: import.meta.env.VITE_RAZORPAY_PLAN_ID_MULTI || 'plan_multi_default'
+                  planId: RAZORPAY_TIER_PLANS['multispecialty'][selectedCycle]
                 },
                 ...(isTestPlanHost ? [{
                   id: 'test' as const,
@@ -618,7 +665,7 @@ export function ClinicSubscriptionSetupPage() {
                     'Email Invoice Delivery Test',
                     'Full Clinic Access Unlocked'
                   ],
-                  planId: 'plan_To68mK4uUYtaWP'
+                  planId: RAZORPAY_TIER_PLANS['test'][selectedCycle]
                 }] : [])
               ].map((tier) => {
                 const isSelected = selectedTier === tier.id;

@@ -5,6 +5,7 @@ import { ViitsaLogo } from '../components/ViitsaLogo';
 import { Clock, AlertCircle, CheckCircle2, RotateCw, LogOut } from 'lucide-react';
 import { doc, updateDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
+import { isClinicSubscriptionValid } from '../lib/subscriptionLifecycle';
 
 export function ClinicPendingApprovalPage() {
   const navigate = useNavigate();
@@ -26,7 +27,7 @@ export function ClinicPendingApprovalPage() {
         const data = snap.data();
         if (data.verification_status === 'approved') {
           await refreshSession();
-          if (data.subscription_status !== 'active' && data.subscription_status !== 'free_plan' && data.subscription_status !== 'trial') {
+          if (!isClinicSubscriptionValid(data, user)) {
             navigate('/clinic/subscription-setup', { replace: true });
           } else {
             navigate('/clinic/dashboard', { replace: true });
@@ -43,7 +44,7 @@ export function ClinicPendingApprovalPage() {
     try {
       await refreshSession();
       if (clinic?.verification_status === 'approved' || user?.clinic_verification_status === 'approved') {
-        if (clinic?.subscription_status !== 'active' && clinic?.subscription_status !== 'free_plan' && clinic?.subscription_status !== 'trial') {
+        if (!isClinicSubscriptionValid(clinic, user)) {
           navigate('/clinic/subscription-setup', { replace: true });
         } else {
           navigate('/clinic/dashboard', { replace: true });
