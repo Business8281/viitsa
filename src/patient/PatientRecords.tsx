@@ -625,7 +625,7 @@ export function PatientRecords({ patientId, onTab }: Props) {
                     doctor_specialization: 'Consultant Physician & Diabetologist',
                     clinic_name: 'VIITSA HEALTHCARE CLINIC',
                     clinic_address: 'Plot No. 123, Healthcare Enclave, Hyderabad, Telangana - 500081',
-                    clinic_phone: '+91 98765 43210',
+                    clinic_phone: '+91 83099 68841',
                     clinic_email: 'care@viitsa.com',
                     prescriptions: [
                       { id: '1', name: 'Paracetamol 650 mg', dose: '1 Tablet', timesPerDay: '3 times/day', intakeTime: 'Morning, Afternoon, Night', duration: '3 Days', foodInstruction: 'After Food', instructions: 'For fever and body ache' },

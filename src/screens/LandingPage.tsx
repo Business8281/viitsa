@@ -922,7 +922,7 @@ export function LandingPage() {
               Join clinics and patients who are already experiencing smarter, faster, AI-powered healthcare.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
-              <button onClick={() => goTo('/register')}
+              <button onClick={() => goTo('/clinic/register')}
                 className="inline-flex items-center justify-center gap-2 px-8 py-4 bg-white text-emerald-700 font-bold rounded-xl shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all w-full sm:w-auto">
                 <Building2 size={18} /> Register Your Clinic
               </button>
@@ -946,7 +946,7 @@ export function LandingPage() {
               <div className="space-y-5">
                 {[
                   { icon: Globe2, label: 'Website', value: 'viitsa.com' },
-                  { icon: PhoneIcon, label: 'Sales', value: '+91 98765 43210' },
+                  { icon: PhoneIcon, label: 'Sales', value: '+91 83099 68841' },
                   { icon: Mail, label: 'Support', value: 'support@viitsa.com' },
                 ].map(item => (
                   <div key={item.label} className="flex items-center gap-4">

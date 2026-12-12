@@ -1540,7 +1540,7 @@ export function PatientFullDetails({ patientId, patientName, patient }: PatientF
                   className="input"
                   value={editDemoForm.phone}
                   onChange={e => setEditDemoForm({ ...editDemoForm, phone: e.target.value })}
-                  placeholder="+91 98765 43210"
+                  placeholder="+91 83099 68841"
                 />
               </div>
               <div>

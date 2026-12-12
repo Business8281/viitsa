@@ -1908,7 +1908,7 @@ export function buildClinicPendingHtml(data?: {
   const d = data || {};
   const clinicName = d.clinicName || 'Clinic';
   const clinicEmail = d.clinicEmail || 'contact@apollohealth.org';
-  const phone = d.phone || '+91 98765 43210';
+  const phone = d.phone || '+91 83099 68841';
   const address = d.address || 'Plot 42, Hitech City';
   const city = d.city || 'Hyderabad';
   const clinicInitial = (clinicName || 'C').trim().charAt(0).toUpperCase() || 'C';
@@ -2150,7 +2150,7 @@ export function buildClinicApprovedHtml(data?: {
   const d = data || {};
   const clinicName = d.clinicName || 'Clinic';
   const clinicEmail = d.clinicEmail || 'contact@apollohealth.org';
-  const phone = d.phone || '+91 98765 43210';
+  const phone = d.phone || '+91 83099 68841';
   const address = d.address || 'Plot 42, Hitech City';
   const city = d.city || 'Hyderabad';
   const clinicInitial = (clinicName || 'C').trim().charAt(0).toUpperCase() || 'C';
@@ -2389,7 +2389,7 @@ export function buildClinicRejectedHtml(data?: {
   const clinicName = d.clinicName || 'Clinic';
   const rejectionReason = d.rejectionReason;
   const clinicEmail = d.clinicEmail || 'contact@apollohealth.org';
-  const phone = d.phone || '+91 98765 43210';
+  const phone = d.phone || '+91 83099 68841';
   const address = d.address || 'Plot 42, Hitech City';
   const city = d.city || 'Hyderabad';
   const clinicInitial = (clinicName || 'C').trim().charAt(0).toUpperCase() || 'C';
@@ -2643,7 +2643,7 @@ export function buildAppointmentHtml(data?: AppointmentEmailData): string {
   const patientName = d.patientName || 'Alex Morgan';
   const patientAge = d.age || '34 Y';
   const patientGender = d.gender || 'Male';
-  const patientPhone = d.contactPhone || '+91 98765 43210';
+  const patientPhone = d.contactPhone || '+91 83099 68841';
   const doctorName = d.doctorName || 'Dr. Sarah Jenkins';
   const doctorSpecialization = d.doctorSpecialization || 'Internal Medicine & Cardiology';
   const uhid = d.uhid || 'UHID-2026-918';
@@ -3089,7 +3089,7 @@ export function buildPrescriptionHtml(data?: PrescriptionEmailData): string {
   const patientName = d.patientName || 'Alex Morgan';
   const patientAge = d.age || '34 Y';
   const patientGender = d.gender || 'Male';
-  const patientPhone = d.contactPhone || d.patientPhone || '+91 98765 43210';
+  const patientPhone = d.contactPhone || d.patientPhone || '+91 83099 68841';
   const doctorName = d.doctorName || 'Dr. Sarah Jenkins';
   const doctorSpecialization = d.doctorSpecialization || 'Consultant Pulmonologist & General Physician';
   const doctorRegNo = d.doctorRegNo || 'MCI-2018-84920';
@@ -3762,7 +3762,7 @@ export function buildInvoiceHtml(data?: InvoiceEmailData): string {
                             <tr>
                               <td style="color: #64748b;">Contact Phone</td>
                               <td style="color: #94a3b8;">:</td>
-                              <td style="font-weight: 600; color: #0f172a;">+91 98765 43210</td>
+                              <td style="font-weight: 600; color: #0f172a;">+91 83099 68841</td>
                             </tr>
                           </table>
                         </td>

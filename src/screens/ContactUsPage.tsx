@@ -47,7 +47,7 @@ export function ContactUsPage() {
               </div>
               <div>
                 <h3 className="font-semibold text-slate-900">Phone</h3>
-                <p className="text-sm text-slate-600">+91 98765 43210</p>
+                <p className="text-sm text-slate-600">+91 83099 68841</p>
               </div>
             </div>
 

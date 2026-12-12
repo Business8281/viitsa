@@ -391,7 +391,7 @@ export function SetupWizardPage() {
                         value={clinicDetails.phone}
                         onChange={(e) => updateClinicDetails('phone', e.target.value)}
                         className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-                        placeholder="+91 98765 43210"
+                        placeholder="+91 83099 68841"
                       />
                     </div>
                   </div>

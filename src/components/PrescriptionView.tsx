@@ -213,7 +213,7 @@ export function PrescriptionView({
   const clinicInfo = {
     name: data?.clinic?.name || clinic?.name || consultation?.clinic_name || (consultation?.clinic as any)?.name || 'VIITSA HEALTHCARE CLINIC',
     address: data?.clinic?.address || clinic?.address || consultation?.clinic_address || (consultation?.clinic as any)?.address || 'Plot No. 123, Healthcare Enclave, Hyderabad, Telangana - 500081',
-    phone: data?.clinic?.phone || clinic?.phone || consultation?.clinic_phone || (consultation?.clinic as any)?.phone || '+91 98765 43210',
+    phone: data?.clinic?.phone || clinic?.phone || consultation?.clinic_phone || (consultation?.clinic as any)?.phone || '+91 83099 68841',
     email: data?.clinic?.email || clinic?.email || consultation?.clinic_email || (consultation?.clinic as any)?.email || 'support@viitsa.com',
     gstin: data?.clinic?.gstin || clinic?.gstin || consultation?.clinic_gstin || '36AAAAA0000A1Z5',
     regNo: data?.clinic?.registrationNumber || clinic?.registration_number || clinic?.reg_no || consultation?.clinic_reg_no || 'VTS-CLN-2026',

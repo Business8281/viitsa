@@ -139,7 +139,7 @@ export function InvoicePreviewPage() {
   const samplePatient: Patient = useMemo(() => ({
     patient_id: 'PAT-00918',
     name: 'Aarav Sharma',
-    phone: '+91 98765 43210',
+    phone: '+91 83099 68841',
     email: 'aarav.sharma@example.com',
     gender: 'Male',
     age: 34,

@@ -278,7 +278,7 @@ export function WritePrescriptionModal({
       age: patientAge ? `${patientAge} Years` : undefined,
       dob: patientDob || undefined,
       gender: patient?.gender || 'Male',
-      mobile: patient?.phone || patient?.mobile || '+91 98765 43210'
+      mobile: patient?.phone || patient?.mobile || '+91 83099 68841'
     },
     doctor: currentDoctor,
     clinic: currentClinic,

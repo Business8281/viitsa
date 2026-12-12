@@ -252,7 +252,7 @@ await runAsyncTest('R2.4.1: generateSubscriptionInvoicePdf generates authentic P
     status: 'PAID',
     clinicName: 'Apollo Modern Clinic',
     customerEmail: 'billing@apollo.com',
-    customerPhone: '+91 98765 43210',
+    customerPhone: '+91 83099 68841',
     planName: 'Clinic Pro Subscription',
     tier: 'clinic',
     cycle: 'monthly',

@@ -254,7 +254,7 @@ function PatientFormModal({
             </div>
             <div>
               <label className="label">Phone *</label>
-              <input className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+91 98765 43210" />
+              <input className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+91 83099 68841" />
             </div>
             <div>
               <label className="label">Date of Birth (DOB)</label>

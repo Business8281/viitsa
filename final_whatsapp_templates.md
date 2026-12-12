@@ -114,7 +114,7 @@ Please arrive 15 minutes early with any past medical records or government ID.
   * `{{4}}`: Date *(Sample: 15 Nov 2026)*
   * `{{5}}`: Time *(Sample: 10:30 AM)*
   * `{{6}}`: Token / Slot *(Sample: A-12)*
-  * `{{7}}`: Clinic Phone *(Sample: +91 98765 43210)*
+  * `{{7}}`: Clinic Phone *(Sample: +91 83099 68841)*
 
 ---
 
@@ -151,7 +151,7 @@ Please carry your previous prescription and current medicines.
   * `{{4}}`: Date *(Sample: 15 Nov 2026)*
   * `{{5}}`: Time *(Sample: 11:00 AM)*
   * `{{6}}`: Token / Slot *(Sample: B-08)*
-  * `{{7}}`: Clinic Phone *(Sample: +91 98765 43210)*
+  * `{{7}}`: Clinic Phone *(Sample: +91 83099 68841)*
 
 ---
 
@@ -188,7 +188,7 @@ Please bring all original diagnostic reports and scan films for doctor review.
   * `{{4}}`: Date *(Sample: 15 Nov 2026)*
   * `{{5}}`: Time *(Sample: 11:30 AM)*
   * `{{6}}`: Token / Slot *(Sample: R-03)*
-  * `{{7}}`: Clinic Phone *(Sample: +91 98765 43210)*
+  * `{{7}}`: Clinic Phone *(Sample: +91 83099 68841)*
 
 ---
 
@@ -224,7 +224,7 @@ Please wait in the clinic lounge. Our team will call your token number shortly.
   * `{{3}}`: Token / Slot *(Sample: W-07)*
   * `{{4}}`: Doctor Name *(Sample: Dr. Anita Rao)*
   * `{{5}}`: Estimated Time *(Sample: Today around 11:15 AM)*
-  * `{{6}}`: Clinic Reception Phone *(Sample: +91 98765 43210)*
+  * `{{6}}`: Clinic Reception Phone *(Sample: +91 83099 68841)*
 
 ---
 
@@ -263,7 +263,7 @@ Your appointment with Dr. {{2}} at {{3}} has been rescheduled.
   * `{{5}}`: New Time *(Sample: 04:00 PM)*
   * `{{6}}`: New Token / Slot *(Sample: B-04)*
   * `{{7}}`: Reason *(Sample: Doctor schedule change)*
-  * `{{8}}`: Clinic Phone *(Sample: +91 98765 43210)*
+  * `{{8}}`: Clinic Phone *(Sample: +91 83099 68841)*
 
 ---
 
@@ -300,7 +300,7 @@ Please bring any relevant past medical reports and arrive 10 minutes early.
   * `{{4}}`: Date *(Sample: Tomorrow, 16 Nov 2026)*
   * `{{5}}`: Time *(Sample: 10:30 AM)*
   * `{{6}}`: Clinic Room / Address *(Sample: Room 204, City Care Clinic)*
-  * `{{7}}`: Clinic Phone *(Sample: +91 98765 43210)*
+  * `{{7}}`: Clinic Phone *(Sample: +91 83099 68841)*
 
 ---
 
@@ -333,7 +333,7 @@ Your appointment with Dr. {{2}} at {{3}} scheduled for {{4}} at {{5}} has been c
   * `{{4}}`: Scheduled Date *(Sample: 15 Nov 2026)*
   * `{{5}}`: Scheduled Time *(Sample: 10:30 AM)*
   * `{{6}}`: Reason *(Sample: Cancelled upon patient request)*
-  * `{{7}}`: Clinic Phone *(Sample: +91 98765 43210)*
+  * `{{7}}`: Clinic Phone *(Sample: +91 83099 68841)*
 
 ---
 
@@ -371,7 +371,7 @@ Thank you for visiting {{2}}. Please find your invoice #{{3}} attached with this
   * `{{4}}`: Total Amount *(Sample: 850.00)*
   * `{{5}}`: Status *(Sample: Paid)*
   * `{{6}}`: Date *(Sample: 15 Nov 2026)*
-  * `{{7}}`: Clinic Phone *(Sample: +91 98765 43210)*
+  * `{{7}}`: Clinic Phone *(Sample: +91 83099 68841)*
 
 ---
 
@@ -407,7 +407,7 @@ Please mention your name as the reference note when paying.
   * `{{3}}`: Pending Amount *(Sample: 500.00)*
   * `{{4}}`: Visit Date *(Sample: 10 Nov 2026)*
   * `{{5}}`: UPI ID *(Sample: citycare@icici)*
-  * `{{6}}`: Clinic Phone *(Sample: +91 98765 43210)*
+  * `{{6}}`: Clinic Phone *(Sample: +91 83099 68841)*
 
 ---
 
@@ -438,7 +438,7 @@ Regular medical follow-ups ensure your recovery stays on track. Please book your
   * `{{2}}`: Doctor Name *(Sample: Dr. Anita Rao)*
   * `{{3}}`: Clinic Name *(Sample: City Care Clinic)*
   * `{{4}}`: Due Date *(Sample: 22 Nov 2026)*
-  * `{{5}}`: Clinic Phone *(Sample: +91 98765 43210)*
+  * `{{5}}`: Clinic Phone *(Sample: +91 83099 68841)*
 
 ---
 
@@ -474,7 +474,7 @@ Please stay consistent with your prescribed course for optimal recovery.
   * `{{3}}`: Medicine Name *(Sample: Amoxicillin 500mg)*
   * `{{4}}`: Timing *(Sample: 1 tablet after lunch)*
   * `{{5}}`: Instructions *(Sample: Complete full 5-day course)*
-  * `{{6}}`: Clinic Phone *(Sample: +91 98765 43210)*
+  * `{{6}}`: Clinic Phone *(Sample: +91 83099 68841)*
 
 ---
 
@@ -510,7 +510,7 @@ You can view and download your report from the VIITSA patient portal or collect 
   * `{{3}}`: Test Name *(Sample: Complete Blood Count - CBC)*
   * `{{4}}`: Doctor Name *(Sample: Dr. Anita Rao)*
   * `{{5}}`: Date *(Sample: 15 Nov 2026)*
-  * `{{6}}`: Clinic Phone *(Sample: +91 98765 43210)*
+  * `{{6}}`: Clinic Phone *(Sample: +91 83099 68841)*
 
 ---
 
@@ -1168,7 +1168,7 @@ A verification and password setup link has been sent to your email. Please verif
   * `{{2}}`: City Care Clinic
   * `{{3}}`: Anita Rao
   * `{{4}}`: dr.anita@citycare.com
-  * `{{5}}`: +91 98765 43210
+  * `{{5}}`: +91 83099 68841
 
 ---
 
