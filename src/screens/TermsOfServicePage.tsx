@@ -32,10 +32,10 @@ export function TermsOfServicePage() {
                 Terms of Use & Service
               </h1>
               <p className="text-slate-300 text-base sm:text-lg max-w-3xl leading-relaxed">
-                VIITSA is a healthcare technology platform operated under the brand VIITSA by <strong>TIV Technologies Private Limited</strong>. These Terms govern your access to and use of our digital health infrastructure, clinics, portals, and AI-assisted tools.
+                VIITSA is a healthcare technology platform operated under the brand VIITSA by <strong>TIIV Technologies Private Limited</strong>. These Terms govern your access to and use of our digital health infrastructure, clinics, portals, and AI-assisted tools.
               </p>
               <div className="flex flex-wrap items-center gap-6 mt-6 pt-6 border-t border-white/10 text-xs text-slate-400">
-                <span><strong>Entity:</strong> TIV Technologies Private Limited</span>
+                <span><strong>Entity:</strong> TIIV Technologies Private Limited</span>
                 <span><strong>Brand:</strong> VIITSA</span>
                 <span><strong>Status:</strong> Active Product & Compliance Specification</span>
                 <span><strong>Effective Date:</strong> October 2026</span>
@@ -63,7 +63,7 @@ export function TermsOfServicePage() {
               </div>
               <div className="pl-13 space-y-3 text-slate-600">
                 <p>
-                  <strong>VIITSA</strong> is a specialized healthcare technology platform operated under the brand VIITSA by <strong>TIV Technologies Private Limited</strong> ("Company", "we", "us"). VIITSA provides digital infrastructure designed to assist private clinics, registered medical practitioners, reception and administrative personnel, and patients in managing healthcare-related workflows. These workflows encompass clinic operations, smart appointment scheduling, patient demographic and record workflows, healthcare communication, and AI-assisted health navigation and summarisation.
+                  <strong>VIITSA</strong> is a specialized healthcare technology platform operated under the brand VIITSA by <strong>TIIV Technologies Private Limited</strong> ("Company", "we", "us"). VIITSA provides digital infrastructure designed to assist private clinics, registered medical practitioners, reception and administrative personnel, and patients in managing healthcare-related workflows. These workflows encompass clinic operations, smart appointment scheduling, patient demographic and record workflows, healthcare communication, and AI-assisted health navigation and summarisation.
                 </p>
                 <p>
                   <strong>VIITSA is fundamentally a technology platform provider.</strong> Unless a particular service is expressly activated, contractually agreed, and legally structured as a direct healthcare service, VIITSA itself is not a treating hospital, registered clinic, diagnostic laboratory, retail or wholesale pharmacy, health insurer, or emergency medical dispatch service.
@@ -228,7 +228,7 @@ export function TermsOfServicePage() {
               </div>
               <div className="pl-13 space-y-3 text-slate-600 text-sm">
                 <p>
-                  The VIITSA platform, software code, UI/UX designs, trademarks, brand assets, proprietary AI prompt architectures, algorithms, and documentation are the exclusive intellectual property of <strong>TIV Technologies Private Limited</strong>.
+                  The VIITSA platform, software code, UI/UX designs, trademarks, brand assets, proprietary AI prompt architectures, algorithms, and documentation are the exclusive intellectual property of <strong>TIIV Technologies Private Limited</strong>.
                 </p>
                 <p>
                   Users and clinics retain lawful ownership over patient data and records submitted by them, granting VIITSA a limited, secure license strictly to process, store, encrypt, and render said records for service delivery.
@@ -252,7 +252,7 @@ export function TermsOfServicePage() {
                   <strong>Suspension & Termination:</strong> VIITSA may immediately restrict or terminate account access in cases of suspected fraud, unlicensed medical practice, cyber attacks, or breach of these Terms. Termination does not extinguish the statutory retention requirements for clinical records maintained on behalf of clinics.
                 </p>
                 <p>
-                  <strong>Limitation of Liability:</strong> To the maximum extent permitted by applicable Indian laws, TIV Technologies Private Limited shall not be liable for indirect, incidental, punitive, or consequential damages resulting from technical downtime, third-party internet disruptions, or clinical medical actions executed by independent practitioners.
+                  <strong>Limitation of Liability:</strong> To the maximum extent permitted by applicable Indian laws, TIIV Technologies Private Limited shall not be liable for indirect, incidental, punitive, or consequential damages resulting from technical downtime, third-party internet disruptions, or clinical medical actions executed by independent practitioners.
                 </p>
                 <p>
                   <strong>Governing Law & Jurisdiction:</strong> These Terms of Use shall be governed by and construed in accordance with the laws of India. Any legal dispute, controversy, or claim arising under these Terms shall be subject to the exclusive jurisdiction of the competent courts situated in <strong>Hyderabad, Telangana, India</strong>.
@@ -269,7 +269,7 @@ export function TermsOfServicePage() {
                 For legal inquiries, terms clarifications, or account assistance, please contact:
               </p>
               <div className="bg-slate-50 rounded-2xl p-5 border border-slate-200 text-sm space-y-1">
-                <p className="font-semibold text-slate-800">TIV Technologies Private Limited (VIITSA)</p>
+                <p className="font-semibold text-slate-800">TIIV Technologies Private Limited (VIITSA)</p>
                 <p className="text-slate-600">Legal & Compliance Department</p>
                 <p className="text-slate-600">Email: <a href="mailto:support@viitsa.com" className="text-emerald-600 font-medium">support@viitsa.com</a></p>
                 <p className="text-slate-600">Website: <a href="https://viitsa.com" className="text-emerald-600 font-medium">viitsa.com</a></p>

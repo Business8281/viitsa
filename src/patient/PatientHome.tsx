@@ -30,6 +30,7 @@ export function PatientHome({ onTab, clinicId }: Props) {
   const [recentConsults, setRecentConsults] = useState<Consultation[]>([]);
   const [pendingInvoices, setPendingInvoices] = useState<Invoice[]>([]);
   const [rewardPoints, setRewardPoints] = useState(0);
+  const [relativesCount, setRelativesCount] = useState(0);
   const [showEmergency, setShowEmergency] = useState(false);
   const [showClinicPicker, setShowClinicPicker] = useState(false);
   const [availableClinics, setAvailableClinics] = useState<Clinic[]>([]);
@@ -77,15 +78,27 @@ export function PatientHome({ onTab, clinicId }: Props) {
     }
 
     const apptMap = new Map<string, Appointment>();
+    const subPatientIds = new Set<string>();
+
+    const isRelativeAppt = (appt: any) =>
+      Boolean(appt?.is_sub_patient === true || (appt?.patient_id && subPatientIds.has(appt.patient_id)));
 
     const syncAppts = async () => {
-      const list = Array.from(apptMap.values());
+      const list = Array.from(apptMap.values()).filter((a) => !isRelativeAppt(a));
       for (const appt of list) {
         if (appt.doctor_id && !appt.doctor) {
           try {
             const docSnap = await getDoc(doc(db, 'users', appt.doctor_id));
             if (docSnap.exists()) {
               appt.doctor = docSnap.data() as User;
+            }
+          } catch {}
+        }
+        if (appt.clinic_id && !appt.clinic) {
+          try {
+            const cSnap = await getDoc(doc(db, 'clinics', appt.clinic_id));
+            if (cSnap.exists()) {
+              appt.clinic = { ...cSnap.data(), clinic_id: cSnap.id } as Clinic;
             }
           } catch {}
         }
@@ -98,6 +111,31 @@ export function PatientHome({ onTab, clinicId }: Props) {
       });
       setAppointments(list);
     };
+
+    // Live subscription to sub_patients so we keep main patient Home isolated & show live Relatives count
+    let unsubSubs: (() => void) | null = null;
+    if (cleanPhone) {
+      const subQ = query(
+        collection(db, 'sub_patients'),
+        where('parent_phone', 'in', [cleanPhone, `+91${cleanPhone}`, `91${cleanPhone}`])
+      );
+      unsubSubs = onSnapshot(subQ, (snap) => {
+        subPatientIds.clear();
+        const uniqueKeys = new Set<string>();
+        snap.docs.forEach((d) => {
+          subPatientIds.add(d.id);
+          const sData = d.data();
+          if (sData.patient_id) subPatientIds.add(sData.patient_id);
+          if (sData.id) subPatientIds.add(sData.id);
+          const sName = String(sData.name || '').trim().toLowerCase();
+          const sDob = String(sData.dob || '').trim();
+          const key = sName ? `${sName}_${sDob}` : d.id;
+          uniqueKeys.add(key);
+        });
+        setRelativesCount(uniqueKeys.size);
+        syncAppts();
+      }, (err) => console.warn('Sub-patients snapshot error:', err));
+    }
 
     // 1. Appointments where patient_id == pid
     const apptQ1 = query(
@@ -144,13 +182,21 @@ export function PatientHome({ onTab, clinicId }: Props) {
     // Consultations listener (live real-time)
     const consQ = query(collection(db, 'consultations'), where('patient_id', '==', pid), orderBy('created_at', 'desc'), limit(5));
     const unsubCons = onSnapshot(consQ, (consSnap) => {
-      setRecentConsults(consSnap.docs.map(d => ({ ...d.data(), consult_id: d.id } as Consultation)));
+      setRecentConsults(
+        consSnap.docs
+          .map(d => ({ ...d.data(), consult_id: d.id } as Consultation))
+          .filter(c => !(c as any).is_sub_patient && !subPatientIds.has(c.patient_id))
+      );
     }, (err) => console.warn('Live patient consults snapshot error:', err));
 
     // Invoices listener (live real-time)
     const invQ = query(collection(db, 'invoices'), where('patient_id', '==', pid), where('payment_status', '==', 'pending'));
     const unsubInv = onSnapshot(invQ, (invSnap) => {
-      setPendingInvoices(invSnap.docs.map(d => ({ ...d.data(), invoice_id: d.id } as Invoice)));
+      setPendingInvoices(
+        invSnap.docs
+          .map(d => ({ ...d.data(), invoice_id: d.id } as Invoice))
+          .filter(inv => !(inv as any).is_sub_patient && !subPatientIds.has(inv.patient_id))
+      );
     }, (err) => console.warn('Live patient invoices snapshot error:', err));
 
     // Reward points listener (live real-time)
@@ -161,6 +207,7 @@ export function PatientHome({ onTab, clinicId }: Props) {
     }, (err) => console.warn('Live patient reward points error:', err));
 
     return () => {
+      if (unsubSubs) unsubSubs();
       unsubAppt1();
       unsubAppt2();
       if (unsubAppt3) unsubAppt3();
@@ -427,15 +474,27 @@ export function PatientHome({ onTab, clinicId }: Props) {
         {/* More Features */}
         <div>
           <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">More Features</p>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             {[
-              { key: 'family' as PatientTab, label: 'Family Vault', desc: 'Manage family health', icon: Users, color: 'bg-pink-50', iconColor: 'text-pink-600' },
-              { key: 'timeline' as PatientTab, label: 'Health Timeline', desc: 'Your health journey', icon: Clock3, color: 'bg-teal-50', iconColor: 'text-teal-600' },
-              { key: 'doctors' as PatientTab, label: 'Find Doctors', desc: 'Search by specialty', icon: Stethoscope, color: 'bg-indigo-50', iconColor: 'text-indigo-600' },
-              { key: 'profile' as PatientTab, label: 'My Profile', desc: 'Health card & info', icon: UserCircle, color: 'bg-gray-50', iconColor: 'text-gray-600' },
-            ].map(({ key, label, desc, icon: Icon, color, iconColor }) => (
+              {
+                key: 'relatives' as PatientTab,
+                label: 'Relatives',
+                desc: relativesCount > 0 ? `${relativesCount} linked profile${relativesCount > 1 ? 's' : ''}` : 'Family visits & records',
+                icon: Heart,
+                color: 'bg-emerald-50',
+                iconColor: 'text-primary',
+                badge: relativesCount > 0 ? String(relativesCount) : null,
+              },
+              { key: 'family' as PatientTab, label: 'Family Vault', desc: 'Manage family health', icon: Users, color: 'bg-pink-50', iconColor: 'text-pink-600', badge: null },
+              { key: 'timeline' as PatientTab, label: 'Health Timeline', desc: 'Your health journey', icon: Clock3, color: 'bg-teal-50', iconColor: 'text-teal-600', badge: null },
+              { key: 'doctors' as PatientTab, label: 'Find Doctors', desc: 'Search by specialty', icon: Stethoscope, color: 'bg-indigo-50', iconColor: 'text-indigo-600', badge: null },
+              { key: 'profile' as PatientTab, label: 'My Profile', desc: 'Health card & info', icon: UserCircle, color: 'bg-gray-50', iconColor: 'text-gray-600', badge: null },
+            ].map(({ key, label, desc, icon: Icon, color, iconColor, badge }) => (
               <button key={key} onClick={() => onTab(key)}
-                className="flex flex-col items-start gap-3 rounded-2xl bg-white border border-gray-100 p-4 shadow-sm active:scale-95 transition-transform">
+                className="relative flex flex-col items-start gap-3 rounded-2xl bg-white border border-gray-100 p-4 shadow-sm active:scale-95 transition-transform">
+                {badge && (
+                  <span className="absolute top-3 right-3 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">{badge}</span>
+                )}
                 <div className={`inline-flex h-10 w-10 items-center justify-center rounded-xl ${color}`}>
                   <Icon size={20} className={iconColor} />
                 </div>
@@ -445,6 +504,38 @@ export function PatientHome({ onTab, clinicId }: Props) {
                 </div>
               </button>
             ))}
+          </div>
+        </div>
+
+        {/* Demo & Patient Guide */}
+        <div>
+          <div className="flex items-center justify-between mb-3">
+            <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">Demo & Patient Guide</p>
+            <a
+              href="https://youtube.com/playlist?list=PLI9Ty15C1rSI&si=DD8fOVppvJsM7DP1"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs font-semibold text-primary hover:underline"
+            >
+              Open in YouTube
+            </a>
+          </div>
+          <div className="bg-white rounded-2xl border border-gray-100 p-3 sm:p-4 shadow-sm">
+            <div className="w-full max-w-2xl mx-auto">
+              <div
+                className="rounded-xl overflow-hidden bg-slate-900"
+                style={{ position: 'relative', width: '100%', paddingBottom: '56.25%', height: 0 }}
+              >
+                <iframe
+                  style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', border: 0 }}
+                  src="https://www.youtube.com/embed/videoseries?list=PLI9Ty15C1rSI&rel=0&modestbranding=1"
+                  title="VIITSA Patient Guide & Demo"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  allowFullScreen
+                />
+              </div>
+            </div>
           </div>
         </div>
 

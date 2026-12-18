@@ -6,7 +6,7 @@ import {
   ChevronRight, RefreshCw, Phone, Mail, MapPin, ShieldCheck,
   Wallet, FileText, Activity, Stethoscope, Search, History, CheckCircle, Clock, Sparkles, BrainCircuit,
 } from 'lucide-react';
-import { onSnapshot, query, collection, orderBy, limit, setDoc, doc, deleteField } from 'firebase/firestore';
+import { onSnapshot, query, collection, getDocs, updateDoc, orderBy, limit, setDoc, doc, deleteField } from 'firebase/firestore';
 import { initializeApp } from 'firebase/app';
 import { getAuth, createUserWithEmailAndPassword } from 'firebase/auth';
 import { db, firebaseConfig } from '../lib/firebase';
@@ -182,6 +182,7 @@ const ADMIN_NAV = [
     label: 'Support',
     subItems: [
       { id: 'sup_tickets', label: 'Tickets' },
+      { id: 'sup_contact_messages', label: 'Contact Messages' },
       { id: 'sup_complaints', label: 'Complaints' },
       { id: 'sup_reports', label: 'Reports' },
     ]
@@ -244,6 +245,7 @@ export const ADMIN_TAB_TO_PATH: Record<string, string> = {
   sec_sessions: '/admin/security/sessions',
   sec_incidents: '/admin/security/incidents',
   sup_tickets: '/admin/support/tickets',
+  sup_contact_messages: '/admin/support/contact-messages',
   sup_complaints: '/admin/support/complaints',
   sup_reports: '/admin/support/reports',
   ana_platform: '/admin/analytics',
@@ -326,7 +328,167 @@ function MetricCard({ icon, label, value, sub, tone }: {
 }
 
 // ── GenericDataView ───────────────────────────────────────────────────────────
-function GenericDataView({ activeTab, users, clinics, appointments, invoices, billing, supportTickets, complaints, reports, subscriptions, onUserSelect, onViewInvoice, auditLogs, onVerifyDoctor }: any) {
+function ContactMessagesView({ messages, onUpdateStatus }: { messages: any[]; onUpdateStatus: (id: string, status: string) => Promise<void> }) {
+  const [filterStatus, setFilterStatus] = useState<'all' | 'unread' | 'read' | 'on-hold'>('all');
+  const [selectedMsg, setSelectedMsg] = useState<any | null>(null);
+
+  const normalizeStatus = (s?: string) => (!s || s === 'new' ? 'unread' : s);
+
+  const filtered = messages.filter(m => filterStatus === 'all' || normalizeStatus(m.status) === filterStatus);
+
+  const statusBadge = (status: string) => {
+    const s = normalizeStatus(status);
+    if (s === 'read') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    if (s === 'on-hold') return 'bg-amber-50 text-amber-700 border-amber-200';
+    return 'bg-blue-50 text-blue-700 border-blue-200';
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold text-slate-900">Contact Messages</h2>
+          <p className="text-xs text-slate-500">{filtered.length} records found</p>
+        </div>
+        <div className="flex items-center gap-2">
+          {(['all', 'unread', 'read', 'on-hold'] as const).map(st => (
+            <button
+              key={st}
+              type="button"
+              onClick={() => setFilterStatus(st)}
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold capitalize transition ${
+                filterStatus === st
+                  ? 'bg-slate-900 text-white'
+                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              {st === 'on-hold' ? 'On Hold' : st}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                <th className="px-4 py-3">Name</th>
+                <th className="px-4 py-3">Phone</th>
+                <th className="px-4 py-3">Email</th>
+                <th className="px-4 py-3">Clinic</th>
+                <th className="px-4 py-3">Message</th>
+                <th className="px-4 py-3">Date</th>
+                <th className="px-4 py-3">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-4 py-10 text-center text-sm text-slate-400">
+                    No contact messages found.
+                  </td>
+                </tr>
+              ) : (
+                filtered.map(m => {
+                  const st = normalizeStatus(m.status);
+                  return (
+                    <tr
+                      key={m.id}
+                      onClick={() => setSelectedMsg(m)}
+                      className="hover:bg-slate-50 border-b border-slate-100 cursor-pointer transition"
+                    >
+                      <td className="px-4 py-3 text-sm font-medium text-slate-900">
+                        {[m.first_name, m.last_name].filter(Boolean).join(' ') || '—'}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-slate-600 whitespace-nowrap">{m.phone || '—'}</td>
+                      <td className="px-4 py-3 text-sm text-slate-600">{m.email || '—'}</td>
+                      <td className="px-4 py-3 text-sm text-slate-600">{m.clinic_name || '—'}</td>
+                      <td className="px-4 py-3 text-sm text-slate-700 max-w-xs truncate">{m.message || '—'}</td>
+                      <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">
+                        {m.created_at?.toDate ? m.created_at.toDate().toLocaleString() : '—'}
+                      </td>
+                      <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
+                        <div className="relative inline-flex items-center">
+                          <span className={`pointer-events-none absolute left-2.5 w-1.5 h-1.5 rounded-full ${st === 'read' ? 'bg-emerald-500' : st === 'on-hold' ? 'bg-amber-500' : 'bg-blue-500'}`} />
+                          <select
+                            value={st}
+                            onChange={e => onUpdateStatus(m.id, e.target.value)}
+                            className={`appearance-none rounded-full pl-5 pr-6 py-1 text-xs font-semibold border shadow-2xs outline-none cursor-pointer transition hover:brightness-95 ${statusBadge(st)}`}
+                          >
+                            <option value="unread">Unread</option>
+                            <option value="read">Read</option>
+                            <option value="on-hold">On Hold</option>
+                          </select>
+                          <ChevronRight size={12} className="pointer-events-none absolute right-2 rotate-90 opacity-60" />
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {selectedMsg && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setSelectedMsg(null)}>
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4" onClick={e => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">
+                  {[selectedMsg.first_name, selectedMsg.last_name].filter(Boolean).join(' ') || 'Contact Message'}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {selectedMsg.email}{selectedMsg.phone ? ` · ${selectedMsg.phone}` : ''}{selectedMsg.clinic_name ? ` · ${selectedMsg.clinic_name}` : ''}
+                </p>
+              </div>
+              <button type="button" onClick={() => setSelectedMsg(null)} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">
+                <X size={18} />
+              </button>
+            </div>
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 text-sm text-slate-800 whitespace-pre-wrap max-h-64 overflow-y-auto">
+              {selectedMsg.message || '—'}
+            </div>
+            <div className="flex items-center justify-between pt-2">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-slate-500">Status:</span>
+                <div className="relative inline-flex items-center">
+                  <span className={`pointer-events-none absolute left-2.5 w-1.5 h-1.5 rounded-full ${normalizeStatus(selectedMsg.status) === 'read' ? 'bg-emerald-500' : normalizeStatus(selectedMsg.status) === 'on-hold' ? 'bg-amber-500' : 'bg-blue-500'}`} />
+                  <select
+                    value={normalizeStatus(selectedMsg.status)}
+                    onChange={async e => {
+                      const next = e.target.value;
+                      await onUpdateStatus(selectedMsg.id, next);
+                      setSelectedMsg({ ...selectedMsg, status: next });
+                    }}
+                    className={`appearance-none rounded-full pl-5 pr-6 py-1 text-xs font-semibold border shadow-2xs outline-none cursor-pointer transition hover:brightness-95 ${statusBadge(selectedMsg.status)}`}
+                  >
+                    <option value="unread">Unread</option>
+                    <option value="read">Read</option>
+                    <option value="on-hold">On Hold</option>
+                  </select>
+                  <ChevronRight size={12} className="pointer-events-none absolute right-2 rotate-90 opacity-60" />
+                </div>
+              </div>
+              {selectedMsg.email && (
+                <a
+                  href={`mailto:${selectedMsg.email}?subject=Re: VIITSA Inquiry`}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition"
+                >
+                  Reply via Email
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function GenericDataView({ activeTab, users, clinics, appointments, invoices, billing, supportTickets, contactMessages, onUpdateContactStatus, complaints, reports, subscriptions, onUserSelect, onViewInvoice, auditLogs, onVerifyDoctor }: any) {
   let title = '';
   for (const section of ADMIN_NAV) {
     if (section.id === activeTab) { title = section.label; break; }
@@ -343,6 +505,9 @@ function GenericDataView({ activeTab, users, clinics, appointments, invoices, bi
   let headers: string[] = [];
   let renderRow: (item: any) => React.ReactNode = () => null;
 
+  if (activeTab === 'sup_contact_messages') {
+    return <ContactMessagesView messages={contactMessages || []} onUpdateStatus={onUpdateContactStatus} />;
+  }
   if (activeTab === 'hn_doctors') {
     title = 'Clinic Doctors';
     data = users.filter((u: any) => u.role === 'clinic_doctor');
@@ -417,6 +582,19 @@ function GenericDataView({ activeTab, users, clinics, appointments, invoices, bi
             <FileText size={12} className="text-[#0F6E56]" /> View Invoice
           </button>
         </td>
+      </tr>
+    );
+  } else if (activeTab === 'sup_contact_messages') {
+    data = contactMessages || [];
+    headers = ['Name', 'Email', 'Clinic', 'Message', 'Date', 'Status'];
+    renderRow = (m: any) => (
+      <tr key={m.id} className="hover:bg-slate-50 border-b border-slate-100">
+        <td className="px-4 py-3 text-sm font-medium text-slate-900">{[m.first_name, m.last_name].filter(Boolean).join(' ') || '—'}</td>
+        <td className="px-4 py-3 text-sm text-slate-600">{m.email || '—'}</td>
+        <td className="px-4 py-3 text-sm text-slate-600">{m.clinic_name || '—'}</td>
+        <td className="px-4 py-3 text-sm text-slate-700 max-w-xs truncate" title={m.message}>{m.message || '—'}</td>
+        <td className="px-4 py-3 text-xs text-slate-500">{m.created_at?.toDate ? m.created_at.toDate().toLocaleString() : '—'}</td>
+        <td className="px-4 py-3"><span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700">{m.status || 'new'}</span></td>
       </tr>
     );
   } else if (activeTab === 'sup_tickets') {
@@ -659,6 +837,18 @@ export function AdminDashboard() {
   const [invoices,      setInvoices]      = useState<InvoiceRow[]>(() => adminMemoryCache?.invoices || []);
   const [billing,       setBilling]       = useState<BillingRow[]>(() => adminMemoryCache?.billing || []);
   const [supportTickets, setSupportTickets] = useState<SupportTicketRow[]>(() => adminMemoryCache?.supportTickets || []);
+  const [contactMessages, setContactMessages] = useState<any[]>([]);
+
+  useEffect(() => {
+    getDocs(collection(db, 'contact_messages'))
+      .then(snap => {
+        const msgs = snap.docs
+          .map(d => ({ id: d.id, ...d.data() }))
+          .sort((a: any, b: any) => (b.created_at?.seconds || 0) - (a.created_at?.seconds || 0));
+        setContactMessages(msgs);
+      })
+      .catch(err => console.error('Failed to fetch contact_messages:', err));
+  }, []);
   const [complaints,     setComplaints]     = useState<ComplaintRow[]>(() => adminMemoryCache?.complaints || []);
   const [reports,        setReports]        = useState<ReportRow[]>(() => adminMemoryCache?.reports || []);
   const [subscriptions,  setSubscriptions]  = useState<SubscriptionRow[]>(() => adminMemoryCache?.subscriptions || []);
@@ -2208,6 +2398,11 @@ export function AdminDashboard() {
               invoices={invoices}
               billing={displayBilling}
               supportTickets={supportTickets}
+              contactMessages={contactMessages}
+              onUpdateContactStatus={async (id: string, status: string) => {
+                await updateDoc(doc(db, 'contact_messages', id), { status });
+                setContactMessages(prev => prev.map(m => (m.id === id ? { ...m, status } : m)));
+              }}
               complaints={complaints}
               reports={reports}
               subscriptions={subscriptions}

@@ -162,7 +162,7 @@ export function BillingForm({ patientName, doctorName, defaultFee = 500, onChang
         <div className="space-y-2">
           <div>
             <label className="label">Expected payment date</label>
-            <input type="date" className="input" value={formatDobForInput(value.expectedPaymentDate)}
+            <input type="date" className="input" value={value.expectedPaymentDate}
               onChange={e => update({ expectedPaymentDate: e.target.value })} />
           </div>
           <div>

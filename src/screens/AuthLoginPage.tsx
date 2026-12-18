@@ -347,7 +347,7 @@ export function AuthLoginPage() {
                       required
                       autoFocus
                       value={phone}
-                      onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
+                      onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
                       placeholder="10-digit mobile number"
                       className="w-full h-12 pl-20 pr-4 bg-white border border-slate-300 rounded-xl text-sm text-black placeholder:text-slate-400 focus:outline-none focus:border-[#106EBE] focus:ring-2 focus:ring-[#106EBE]/20 transition-all font-mono tracking-wider font-semibold"
                     />

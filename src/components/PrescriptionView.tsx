@@ -656,8 +656,12 @@ export function PrescriptionView({
           {/* Left Card: Clinic Details (~55% width) */}
           <div className="col-span-7 bg-[#F2F9F7] border border-[#059669]/15 rounded-xl p-2.5 flex flex-col justify-between shadow-2xs">
             <div className="flex items-start gap-2.5">
-              <div className="w-10 h-10 rounded-lg bg-white border border-[#059669]/20 flex items-center justify-center text-[#059669] shrink-0 shadow-2xs">
-                <Building2 size={20} />
+              <div className="w-10 h-10 rounded-lg bg-white border border-[#059669]/20 flex items-center justify-center text-[#059669] shrink-0 shadow-2xs overflow-hidden">
+                {clinicInfo.logo ? (
+                  <img src={clinicInfo.logo} alt={clinicInfo.name} className="w-full h-full object-contain p-0.5" />
+                ) : (
+                  <Building2 size={20} />
+                )}
               </div>
               <div className="min-w-0 flex-1">
                 <h3 className="text-[13px] font-bold text-slate-900 leading-tight truncate">

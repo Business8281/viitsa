@@ -120,12 +120,31 @@ export async function claimPastAppointmentsForPhone(
   let linkedPatients = 0;
 
   try {
-    // 1. Link past appointments matching this phone number
+    // Load any sub_patients registered under this phone so we NEVER hijack a relative's records
+    const subPatientIds = new Set<string>();
+    try {
+      const subSnap = await getDocs(
+        query(collection(db, 'sub_patients'), where('parent_phone', 'in', [phone, `+91${phone}`, `91${phone}`]))
+      );
+      subSnap.docs.forEach((d) => {
+        subPatientIds.add(d.id);
+        const sData = d.data();
+        if (sData.patient_id) subPatientIds.add(sData.patient_id);
+        if (sData.id) subPatientIds.add(sData.id);
+      });
+    } catch {
+      // Ignore if sub_patients query fails
+    }
+
+    // 1. Link past appointments matching this phone number (excluding relative/sub-patient appointments)
     const apptQ = query(collection(db, 'appointments'), where('patient_phone', '==', phone));
     const apptSnap = await getDocs(apptQ);
 
     for (const docSnap of apptSnap.docs) {
       const appt = docSnap.data();
+      if (appt.is_sub_patient === true || (appt.patient_id && subPatientIds.has(appt.patient_id))) {
+        continue;
+      }
       const needsUpdate = 
         appt.account_id !== targetAccountId || 
         appt.is_unclaimed === true ||
@@ -157,15 +176,18 @@ export async function claimPastAppointmentsForPhone(
       }
     }
 
-    // 3. Link consultations matching this phone number
+    // 3. Link consultations matching this phone number (excluding relative/sub-patient consultations)
     const consQ = query(collection(db, 'consultations'), where('patient_phone', '==', phone));
     const consSnap = await getDocs(consQ);
     for (const docSnap of consSnap.docs) {
       const cData = docSnap.data();
-      if (cData.account_id !== targetAccountId || cData.patient_id !== (targetPatientId || targetAccountId)) {
+      if (cData.is_sub_patient === true || (cData.patient_id && subPatientIds.has(cData.patient_id))) {
+        continue;
+      }
+      if (cData.account_id !== targetAccountId || !cData.patient_id) {
         await updateDoc(doc(db, 'consultations', docSnap.id), {
           account_id: targetAccountId,
-          patient_id: targetPatientId || cData.patient_id || targetAccountId,
+          patient_id: cData.patient_id || targetPatientId || targetAccountId,
           updated_at: new Date().toISOString(),
         }).catch(() => {});
       }

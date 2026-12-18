@@ -249,6 +249,21 @@ export function AdminLoginPage() {
             </div>
           )}
 
+          {/* ── REGISTER MODE NOTICE ── */}
+          {isRegisterMode && (
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-5 text-center space-y-3">
+              <p className="text-sm font-semibold text-slate-800">Admin registration is invite-only</p>
+              <p className="text-xs text-slate-500">New admin accounts must be provisioned by an existing administrator. Sign in with your admin credentials below.</p>
+              <button
+                type="button"
+                onClick={() => navigate('/admin/login')}
+                className="btn-primary w-full justify-center py-2.5 text-sm font-bold"
+              >
+                Go to Admin Sign In
+              </button>
+            </div>
+          )}
+
           {/* ── SIGN IN ── */}
           {!isRegisterMode && (
             <>

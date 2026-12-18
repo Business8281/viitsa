@@ -500,11 +500,11 @@ export function AnalyticsScreen() {
           <Calendar size={16} className="text-ink-muted" />
           <div>
             <label className="label">Start</label>
-            <input type="date" className="input" value={formatDobForInput(customStart)} onChange={e => setCustomStart(e.target.value)} />
+            <input type="date" className="input" value={customStart} onChange={e => setCustomStart(e.target.value)} />
           </div>
           <div>
             <label className="label">End</label>
-            <input type="date" className="input" value={formatDobForInput(customEnd)} onChange={e => setCustomEnd(e.target.value)} />
+            <input type="date" className="input" value={customEnd} onChange={e => setCustomEnd(e.target.value)} />
           </div>
         </div>
       )}

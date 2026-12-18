@@ -34,8 +34,9 @@ export function PatientRecords({ patientId, onTab }: Props) {
   const [editingName, setEditingName] = useState('');
   const [viewingPrescription, setViewingPrescription] = useState<Consultation | null>(null);
 
-  // 1. Resolve all linked patient IDs across clinic and patient accounts
+  // 1. Resolve all linked patient IDs across clinic and patient accounts (and sub-patients to exclude)
   const [linkedPatientIds, setLinkedPatientIds] = useState<string[]>([]);
+  const [subPatientIdList, setSubPatientIdList] = useState<string[]>([]);
 
   useEffect(() => {
     const rawPhone = account?.phone || (account as any)?.mobile || user?.phone || '';
@@ -56,20 +57,34 @@ export function PatientRecords({ patientId, onTab }: Props) {
 
     if (cleanPhone) {
       const qPat = query(collection(db, 'patients'), where('phone', '==', cleanPhone));
-      getDocs(qPat)
-        .then((snap) => {
-          snap.forEach((d) => {
+      const qSub = query(
+        collection(db, 'sub_patients'),
+        where('parent_phone', 'in', [cleanPhone, `+91${cleanPhone}`, `91${cleanPhone}`])
+      );
+      Promise.all([
+        getDocs(qPat).catch(() => ({ docs: [] } as any)),
+        getDocs(qSub).catch(() => ({ docs: [] } as any)),
+      ]).then(([patSnap, subSnap]) => {
+        const subSet = new Set<string>();
+        subSnap.docs.forEach((d: any) => {
+          subSet.add(d.id);
+          const sData = d.data();
+          if (sData.patient_id) subSet.add(sData.patient_id);
+          if (sData.id) subSet.add(sData.id);
+        });
+        patSnap.docs.forEach((d: any) => {
+          if (!subSet.has(d.id)) {
             ids.add(d.id);
             const data = d.data();
-            if (data.patient_id) ids.add(data.patient_id);
+            if (data.patient_id && !subSet.has(data.patient_id)) ids.add(data.patient_id);
             if (data.id_number) ids.add(data.id_number);
-          });
-          setLinkedPatientIds(Array.from(ids));
-        })
-        .catch(() => {
-          setLinkedPatientIds(Array.from(ids));
+          }
         });
+        setSubPatientIdList(Array.from(subSet));
+        setLinkedPatientIds(Array.from(ids));
+      });
     } else {
+      setSubPatientIdList([]);
       setLinkedPatientIds(Array.from(ids));
     }
   }, [patientId, account, user]);
@@ -77,16 +92,20 @@ export function PatientRecords({ patientId, onTab }: Props) {
   // 2. Real-time live synchronization for consultations, vitals, and health reports
   useEffect(() => {
     const targetIds = linkedPatientIds.length > 0 ? linkedPatientIds : (patientId ? [patientId] : []);
+    const subSet = new Set(subPatientIdList);
     const rawPhone = account?.phone || (account as any)?.mobile || user?.phone || '';
     const cleanPhone = rawPhone.replace(/\D/g, '').slice(-10);
 
     if (targetIds.length === 0 && !cleanPhone) return;
 
+    const isRelativeRecord = (data: any) =>
+      Boolean(data?.is_sub_patient === true || (data?.patient_id && subSet.has(data.patient_id)));
+
     const unsubs: (() => void)[] = [];
     const consultMap = new Map<string, Consultation>();
 
     const syncConsults = () => {
-      const list = Array.from(consultMap.values());
+      const list = Array.from(consultMap.values()).filter((c) => !isRelativeRecord(c));
       list.sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
       setConsults(list);
 
@@ -109,18 +128,28 @@ export function PatientRecords({ patientId, onTab }: Props) {
       const cQ = query(collection(db, 'consultations'), where('patient_id', 'in', chunk));
       unsubs.push(onSnapshot(cQ, (snap) => {
         snap.docs.forEach((d) => {
-          consultMap.set(d.id, { ...d.data(), consult_id: d.id } as Consultation);
+          const data = d.data();
+          if (!isRelativeRecord(data)) {
+            consultMap.set(d.id, { ...data, consult_id: d.id } as Consultation);
+          } else {
+            consultMap.delete(d.id);
+          }
         });
         syncConsults();
       }, (err) => console.warn('Consultations by patient_id snapshot error:', err)));
     }
 
-    // Query consultations by patient phone number
+    // Query consultations by patient phone number (strictly excluding relatives)
     if (cleanPhone) {
       const cPhoneQ = query(collection(db, 'consultations'), where('patient_phone', '==', cleanPhone));
       unsubs.push(onSnapshot(cPhoneQ, (snap) => {
         snap.docs.forEach((d) => {
-          consultMap.set(d.id, { ...d.data(), consult_id: d.id } as Consultation);
+          const data = d.data();
+          if (!isRelativeRecord(data)) {
+            consultMap.set(d.id, { ...data, consult_id: d.id } as Consultation);
+          } else {
+            consultMap.delete(d.id);
+          }
         });
         syncConsults();
       }, (err) => console.warn('Consultations by patient_phone snapshot error:', err)));
@@ -128,7 +157,12 @@ export function PatientRecords({ patientId, onTab }: Props) {
       const cPhonePlainQ = query(collection(db, 'consultations'), where('phone', '==', cleanPhone));
       unsubs.push(onSnapshot(cPhonePlainQ, (snap) => {
         snap.docs.forEach((d) => {
-          consultMap.set(d.id, { ...d.data(), consult_id: d.id } as Consultation);
+          const data = d.data();
+          if (!isRelativeRecord(data)) {
+            consultMap.set(d.id, { ...data, consult_id: d.id } as Consultation);
+          } else {
+            consultMap.delete(d.id);
+          }
         });
         syncConsults();
       }, (err) => console.warn('Consultations by phone snapshot error:', err)));
@@ -138,7 +172,7 @@ export function PatientRecords({ patientId, onTab }: Props) {
     if (targetIds.length > 0) {
       const vQ = query(collection(db, 'vitals'), where('patient_id', 'in', targetIds.slice(0, 10)));
       unsubs.push(onSnapshot(vQ, (snap) => {
-        const data = snap.docs.map(d => d.data() as Vital);
+        const data = snap.docs.map(d => d.data() as Vital).filter(v => !isRelativeRecord(v));
         data.sort((a, b) => new Date(b.recorded_at).getTime() - new Date(a.recorded_at).getTime());
         setVitals(data.slice(0, 5));
       }, (err) => console.warn('Vitals snapshot error:', err)));
@@ -148,7 +182,9 @@ export function PatientRecords({ patientId, onTab }: Props) {
     if (targetIds.length > 0) {
       const rQ = query(collection(db, 'health_reports'), where('patient_id', 'in', targetIds.slice(0, 10)));
       unsubs.push(onSnapshot(rQ, (snap) => {
-        const data = snap.docs.map(d => ({ ...d.data(), report_id: d.id } as HealthReport));
+        const data = snap.docs
+          .map(d => ({ ...d.data(), report_id: d.id } as HealthReport))
+          .filter(r => !isRelativeRecord(r));
         data.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
         setReports(data);
       }, (err) => console.warn('Health reports snapshot error:', err)));
@@ -157,7 +193,7 @@ export function PatientRecords({ patientId, onTab }: Props) {
     return () => {
       unsubs.forEach(u => u());
     };
-  }, [linkedPatientIds, patientId, account, user]);
+  }, [linkedPatientIds, subPatientIdList, patientId, account, user]);
 
   const latest = vitals[0];
   const prescriptions = consults.filter(c => 

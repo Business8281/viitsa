@@ -8,6 +8,7 @@ import type { Appointment, Bill, InventoryItem, Patient, User } from './types';
 export interface ClinicData {
   appointments: Appointment[];
   patients: Patient[];
+  subPatients: Patient[];
   inventory: InventoryItem[];
   bills: Bill[];
   loading: boolean;
@@ -22,6 +23,7 @@ interface SharedStore {
   activeClinicId: string | null;
   appointments: Appointment[];
   patients: Patient[];
+  subPatients: Patient[];
   inventory: InventoryItem[];
   bills: Bill[];
   loading: boolean;
@@ -40,6 +42,7 @@ const store: SharedStore = {
   activeClinicId: null,
   appointments: [],
   patients: [],
+  subPatients: [],
   inventory: [],
   bills: [],
   loading: true,
@@ -162,6 +165,7 @@ function recomputeApptsAndBills() {
       return {
         ...appt,
         patient:
+          store.subPatients.find((p) => p.patient_id === pId) ||
           store.patients.find((p) => p.patient_id === pId) ||
           store.currentPatients.find((p) => p.patient_id === pId) ||
           store.currentUsers.find(
@@ -277,6 +281,8 @@ function recomputeApptsAndBills() {
       return {
         ...bill,
         patient:
+          store.subPatients.find((p) => p.patient_id === pId) ||
+          store.patients.find((p) => p.patient_id === pId) ||
           store.currentPatients.find((p) => p.patient_id === pId) ||
           store.currentUsers.find(
             (u) =>
@@ -317,6 +323,7 @@ function startListeners(targetClinicId: string) {
 
   if (!targetClinicId) {
     store.patients = [];
+    store.subPatients = [];
     store.currentPatients = [];
     store.currentUsers = [];
     store.inventory = [];
@@ -480,6 +487,29 @@ function startListeners(targetClinicId: string) {
     }
   );
 
+  // 8. Live Sub-Patients listener
+  const unsubSubPatients = onSnapshot(
+    collection(db, 'sub_patients'),
+    (snap) => {
+      const docs = snap.docs.map(
+        (doc) =>
+          ({
+            ...doc.data(),
+            id: doc.id,
+            patient_id: doc.id,
+            is_relative: true,
+          } as unknown as Patient)
+      );
+      store.subPatients = docs
+        .filter((p) => Boolean(targetClinicId && p.clinic_id === targetClinicId))
+        .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+      recomputeApptsAndBills();
+    },
+    (err) => {
+      console.warn('Live sub_patients snapshot warning:', err);
+    }
+  );
+
   store.unsubs = [
     unsubPatients,
     unsubUsers,
@@ -488,6 +518,7 @@ function startListeners(targetClinicId: string) {
     unsubBilling,
     unsubInvoices,
     unsubPatientAccounts,
+    unsubSubPatients,
   ];
 }
 
@@ -557,6 +588,7 @@ export function useClinicData(): ClinicData {
   return {
     appointments: store.appointments,
     patients: store.patients,
+    subPatients: store.subPatients,
     inventory: store.inventory,
     bills: store.bills,
     loading: store.loading && store.appointments.length === 0 && store.patients.length === 0,

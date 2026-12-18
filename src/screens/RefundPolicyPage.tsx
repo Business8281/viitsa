@@ -32,10 +32,10 @@ export function RefundPolicyPage() {
                 Refund, Cancellation & Billing Policy
               </h1>
               <p className="text-slate-300 text-base sm:text-lg max-w-3xl leading-relaxed">
-                This policy governs digital services, clinic software subscriptions, and transactions offered by <strong>VIITSA</strong> under <strong>TIV Technologies Private Limited</strong>. It defines transparent pricing, cancellation procedures, and refund eligibility under the Consumer Protection Act, 2019.
+                This policy governs digital services, clinic software subscriptions, and transactions offered by <strong>VIITSA</strong> under <strong>TIIV Technologies Private Limited</strong>. It defines transparent pricing, cancellation procedures, and refund eligibility under the Consumer Protection Act, 2019.
               </p>
               <div className="flex flex-wrap items-center gap-6 mt-6 pt-6 border-t border-white/10 text-xs text-slate-400">
-                <span><strong>Operator:</strong> TIV Technologies Private Limited</span>
+                <span><strong>Operator:</strong> TIIV Technologies Private Limited</span>
                 <span><strong>Brand:</strong> VIITSA</span>
                 <span><strong>Framework:</strong> Consumer Protection (E-Commerce) Rules, 2020</span>
                 <span><strong>Last Updated:</strong> October 2026</span>
@@ -54,7 +54,7 @@ export function RefundPolicyPage() {
               </div>
               <div className="pl-13 space-y-3 text-slate-600 text-sm">
                 <p>
-                  This Refund, Cancellation and Payment Policy applies to all paid digital services offered directly by VIITSA under <strong>TIV Technologies Private Limited</strong>. This includes VIITSA SaaS clinic subscriptions, monthly/annual software plans, clinic multi-staff tiers, add-on automated WhatsApp/SMS packs, and technical digital infrastructure fees where VIITSA is the primary contracting service provider.
+                  This Refund, Cancellation and Payment Policy applies to all paid digital services offered directly by VIITSA under <strong>TIIV Technologies Private Limited</strong>. This includes VIITSA SaaS clinic subscriptions, monthly/annual software plans, clinic multi-staff tiers, add-on automated WhatsApp/SMS packs, and technical digital infrastructure fees where VIITSA is the primary contracting service provider.
                 </p>
                 <div className="p-4 bg-amber-50 rounded-xl border border-amber-200 text-xs text-amber-900">
                   <strong>Third-Party Healthcare Charges:</strong> This policy does not automatically govern independent consultation fees, physical diagnostic laboratory charges, hospital inpatient bills, pharmacy medicine purchases, or clinical treatments billed directly by autonomous healthcare establishments or doctors. Refunds for third-party medical care are governed by the respective provider's stated clinical terms.
@@ -215,7 +215,7 @@ export function RefundPolicyPage() {
             <section className="space-y-3 pt-2">
               <h3 className="text-lg font-bold text-slate-900">Billing & Refund Assistance</h3>
               <div className="bg-slate-50 rounded-2xl p-5 border border-slate-200 text-sm space-y-1">
-                <p className="font-semibold text-slate-800">TIV Technologies Private Limited (VIITSA)</p>
+                <p className="font-semibold text-slate-800">TIIV Technologies Private Limited (VIITSA)</p>
                 <p className="text-slate-600">Billing & Customer Operations</p>
                 <p className="text-slate-600">Email: <a href="mailto:support@viitsa.com" className="text-emerald-600 font-medium">support@viitsa.com</a></p>
                 <p className="text-slate-600">Website: <a href="https://viitsa.com" className="text-emerald-600 font-medium">viitsa.com</a></p>

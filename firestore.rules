@@ -180,6 +180,17 @@ service cloud.firestore {
       allow read, write: if true;
     }
 
+    // Sub-patients (relatives / emergency friends linked to a primary patient)
+    match /sub_patients/{subId} {
+      allow read, write: if true;
+    }
+
+    // Contact form messages from landing page
+    match /contact_messages/{msgId} {
+      allow create: if true;
+      allow read, update, delete: if request.auth != null;
+    }
+
     // Deny all other access
     match /{document=**} {
       allow read, write: if false;

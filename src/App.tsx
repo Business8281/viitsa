@@ -164,7 +164,7 @@ function ClinicProtectedRoute({ children }: { children: React.ReactNode }) {
   if (ADMIN_ROLES.includes(user.role)) return <Navigate to="/admin/dashboard" replace />;
   if (user.role === 'clinic_doctor' || user.role === 'doctor') {
     const subPath = location.pathname.replace(/^\/clinic/, '');
-    if (subPath === '/appointments' || subPath === '/patients' || subPath === '/billing' || subPath === '/ai-navigator') {
+    if (subPath === '/appointments' || subPath === '/patients' || subPath === '/billing' || subPath === '/ai-navigator' || subPath === '/invoice-preview') {
       return <Navigate to={`/doctor${subPath}`} replace />;
     }
     // Doctors must NEVER access clinic administrative routes (e.g. /clinic/settings, /clinic/inventory, /clinic/analytics, etc.)
@@ -190,9 +190,19 @@ function ClinicProtectedRoute({ children }: { children: React.ReactNode }) {
       return <Navigate to="/clinic/subscription-setup" replace />;
     }
   } else if (CLINIC_ROLES.includes(user.role)) {
+    if (user.active === false) {
+      return <Navigate to="/clinic/login" replace />;
+    }
+    const subPath = location.pathname.replace(/^\/clinic/, '');
+    if ((user.role === 'clinic_staff' || user.role === 'staff') && (subPath.startsWith('/settings') || subPath.startsWith('/analytics') || subPath.startsWith('/ai-navigator'))) {
+      return <Navigate to="/clinic/dashboard" replace />;
+    }
     // Doctors and staff
     if (!isClinicVerified(user, clinic)) {
       return <Navigate to="/clinic/pending-approval" replace />;
+    }
+    if (!isClinicSubActive(user, clinic)) {
+      return <Navigate to="/clinic/subscription-setup" replace />;
     }
   }
 
@@ -467,12 +477,16 @@ function DoctorProtectedRoute({ children }: { children: React.ReactNode }) {
   if (!user) return <Navigate to={`/clinic/login?returnUrl=${encodeURIComponent(location.pathname + location.search)}`} replace />;
   if (PATIENT_ROLES.includes(user.role)) return <Navigate to="/patient/dashboard" replace />;
   if (ADMIN_ROLES.includes(user.role)) return <Navigate to="/admin/dashboard" replace />;
-  if (user.role === 'clinic_admin') return <Navigate to="/clinic/dashboard" replace />;
+  if (user.role === 'clinic_admin' || user.role === 'clinic_staff' || user.role === 'staff') return <Navigate to="/clinic/dashboard" replace />;
+  if (user.active === false) return <Navigate to="/clinic/login" replace />;
 
   if (user.clinic_id && !clinic) return <PageLoader />;
 
   if (!isClinicVerified(user, clinic)) {
     return <Navigate to="/clinic/pending-approval" replace />;
+  }
+  if (!isClinicSubActive(user, clinic)) {
+    return <Navigate to="/clinic/subscription-setup" replace />;
   }
 
   return <>{children}</>;
@@ -484,12 +498,16 @@ function DoctorLayout() {
   if (!user) return <Navigate to="/clinic/login" replace />;
   if (PATIENT_ROLES.includes(user.role)) return <Navigate to="/patient/dashboard" replace />;
   if (ADMIN_ROLES.includes(user.role)) return <Navigate to="/admin/dashboard" replace />;
-  if (user.role === 'clinic_admin') return <Navigate to="/clinic/dashboard" replace />;
+  if (user.role === 'clinic_admin' || user.role === 'clinic_staff' || user.role === 'staff') return <Navigate to="/clinic/dashboard" replace />;
+  if (user.active === false) return <Navigate to="/clinic/login" replace />;
 
   if (user.clinic_id && !clinic) return <PageLoader />;
 
   if (!isClinicVerified(user, clinic)) {
     return <Navigate to="/clinic/pending-approval" replace />;
+  }
+  if (!isClinicSubActive(user, clinic)) {
+    return <Navigate to="/clinic/subscription-setup" replace />;
   }
 
   return (

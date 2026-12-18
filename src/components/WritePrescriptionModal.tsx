@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Pill, Plus, Trash2, Eye, Printer, Save, X, 
   Stethoscope, FileText, CheckCircle2, AlertCircle, Clock
@@ -51,6 +51,19 @@ export function WritePrescriptionModal({
       ? String(patient.age) 
       : (patient?.dob ? String(calculateAge(patient.dob) ?? '') : '')
   );
+
+  useEffect(() => {
+    if (!open) return;
+    if (patient?.dob) {
+      setPatientDob(patient.dob);
+    }
+    if (patient?.age !== undefined && patient?.age !== null) {
+      setPatientAge(String(patient.age));
+    } else if (patient?.dob) {
+      const computed = calculateAge(patient.dob);
+      if (computed !== null) setPatientAge(String(computed));
+    }
+  }, [open, patient?.dob, patient?.age]);
 
   const handleDobChange = (newDob: string) => {
     setPatientDob(newDob);
@@ -193,8 +206,10 @@ export function WritePrescriptionModal({
         m => `${m.name} | ${m.dose} | ${m.timesPerDay} (${m.intakeTime}) | ${m.duration} | ${m.foodInstruction}${m.instructions ? ' | ' + m.instructions : ''}`
       ).join('\n');
 
+      const isSubPatient = Boolean((patient as any)?.is_relative);
       const presPayload: any = {
         patient_id: pId || null,
+        is_sub_patient: isSubPatient,
         patient_name: patient?.name || patient?.full_name || null,
         patient_phone: patient?.phone || patient?.mobile || null,
         patient_age: patientAge ? parseInt(patientAge, 10) : null,
@@ -227,7 +242,7 @@ export function WritePrescriptionModal({
 
       await addDoc(collection(db, 'consultations'), presPayload);
 
-      // Update patient profile live (all dashboards)
+      // Update patient profile live (sub_patients for relatives, patients/patient_accounts for primary)
       if (pId) {
         try {
           const profilePayload = {
@@ -235,11 +250,15 @@ export function WritePrescriptionModal({
             age: patientAge ? parseInt(patientAge, 10) : null,
             updated_at: new Date().toISOString()
           };
-          await setDoc(doc(db, 'patients', pId), profilePayload, { merge: true });
-          
-          const accId = patient?.account_id || (pId.startsWith('pat_') ? pId : null);
-          if (accId) {
-            await setDoc(doc(db, 'patient_accounts', accId), profilePayload, { merge: true });
+          if (isSubPatient) {
+            await setDoc(doc(db, 'sub_patients', pId), profilePayload, { merge: true });
+          } else {
+            await setDoc(doc(db, 'patients', pId), profilePayload, { merge: true });
+
+            const accId = patient?.account_id || (pId.startsWith('pat_') ? pId : null);
+            if (accId) {
+              await setDoc(doc(db, 'patient_accounts', accId), profilePayload, { merge: true });
+            }
           }
         } catch (e) {
           console.error("Failed to sync patient DOB/Age:", e);
@@ -730,7 +749,7 @@ export function WritePrescriptionModal({
               <input
                 type="date"
                 min={todayISO()}
-                value={formatDobForInput(followUpDate)}
+                value={followUpDate}
                 onChange={(e) => setFollowUpDate(e.target.value)}
                 className="input text-xs"
               />
@@ -801,6 +820,7 @@ export function WritePrescriptionModal({
           <div className="relative max-w-4xl w-full my-auto">
             <PrescriptionView
               data={currentPrescriptionData}
+              clinic={currentClinic}
               onClose={() => setShowPreview(false)}
             />
           </div>

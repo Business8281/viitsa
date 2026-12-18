@@ -1,7 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { Home, BrainCircuit, Calendar, FolderOpen, Receipt } from 'lucide-react';
 
-export type PatientTab = 'home' | 'ai' | 'book' | 'records' | 'payments' | 'profile' | 'family' | 'timeline' | 'doctors';
+export type PatientTab = 'home' | 'ai' | 'book' | 'records' | 'payments' | 'profile' | 'family' | 'relatives' | 'timeline' | 'doctors';
 
 interface PatientBottomNavProps {
   aiBadge?: boolean;

@@ -32,11 +32,11 @@ export function HIPAAPage() {
                 Security Architecture & Compliance Framework
               </h1>
               <p className="text-slate-300 text-base sm:text-lg max-w-3xl leading-relaxed">
-                Operated by <strong>TIV Technologies Private Limited</strong> (Brand: <strong>VIITSA</strong>). This document details our technical security controls, data encryption architecture, incident response protocols, and alignment with national and international health data standards.
+                Operated by <strong>TIIV Technologies Private Limited</strong> (Brand: <strong>VIITSA</strong>). This document details our technical security controls, data encryption architecture, incident response protocols, and alignment with national and international health data standards.
               </p>
               <div className="flex flex-wrap items-center gap-6 mt-6 pt-6 border-t border-white/10 text-xs text-slate-400">
                 <span><strong>Security Baseline:</strong> TLS 1.3 In-Transit • AES-256 At-Rest</span>
-                <span><strong>Frameworks:</strong> DPDPA 2023 • ABDM HDMP Architecture • HIPAA Security Rule Alignment</span>
+                <span><strong>Frameworks:</strong> DPDPA 2023 • ABDM HDMP Architecture • ABDM Security Rule Alignment</span>
                 <span><strong>Auditing:</strong> Immutable Append-Only Audit Logging</span>
                 <span><strong>Last Updated:</strong> October 2026</span>
               </div>
@@ -183,8 +183,8 @@ export function HIPAAPage() {
                         <td className="p-3 text-rose-700">Does NOT claim autonomous AI doctor, guaranteed cures, or robotic medical prescriptions.</td>
                       </tr>
                       <tr>
-                        <td className="p-3 font-semibold text-slate-800">HIPAA Security Alignment</td>
-                        <td className="p-3 text-slate-600">Cloud database architecture aligns with HIPAA Security Rule safeguards regarding data encryption, audit controls, and access integrity.</td>
+                        <td className="p-3 font-semibold text-slate-800">ABDM Security Alignment</td>
+                        <td className="p-3 text-slate-600">Cloud database architecture aligns with ABDM Security Rule safeguards regarding data encryption, audit controls, and access integrity.</td>
                         <td className="p-3 text-rose-700">Does NOT claim sovereign US healthcare authority jurisdiction in India without cross-border agreements.</td>
                       </tr>
                     </tbody>
@@ -206,7 +206,7 @@ export function HIPAAPage() {
                   Security researchers and users who identify potential vulnerabilities are encouraged to report findings responsibly. We investigate all credible reports promptly and adhere to coordinated vulnerability disclosure principles.
                 </p>
                 <div className="bg-slate-50 rounded-2xl p-5 border border-slate-200 text-sm space-y-1">
-                  <p className="font-semibold text-slate-800">TIV Technologies Private Limited (VIITSA)</p>
+                  <p className="font-semibold text-slate-800">TIIV Technologies Private Limited (VIITSA)</p>
                   <p className="text-slate-600">Information Security & Vulnerability Operations</p>
                   <p className="text-slate-600">Security Email: <a href="mailto:security@viitsa.com" className="text-indigo-600 font-medium">security@viitsa.com</a> / <a href="mailto:support@viitsa.com" className="text-indigo-600 font-medium">support@viitsa.com</a></p>
                   <p className="text-slate-600">General Support: <a href="mailto:support@viitsa.com" className="text-indigo-600 font-medium">support@viitsa.com</a></p>

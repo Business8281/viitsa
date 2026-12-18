@@ -75,7 +75,8 @@ async function fetchClinicHours(clinicId: string): Promise<{ open: string; close
 
 export function AppointmentsScreen() {
   const { clinic, user } = useAuth();
-  const { appointments, bills, patients, loading, refresh, urgentQueue } = useClinicData();
+  const { appointments, bills, patients, subPatients, loading, refresh, urgentQueue } = useClinicData();
+  const allSelectablePatients = useMemo(() => [...patients, ...subPatients], [patients, subPatients]);
   const { toast } = useToast();
 
   const [viewMode, setViewMode] = useState<'schedule' | 'history'>('schedule');
@@ -2079,9 +2080,9 @@ export function AppointmentsScreen() {
         open={bookOpen}
         onClose={() => setBookOpen(false)}
         onSaved={() => { refresh(); setBookOpen(false); }}
-        patients={patients}
+        patients={allSelectablePatients}
         doctors={doctors}
-        clinicId={clinic!.clinic_id}
+        clinicId={clinic?.clinic_id ?? ''}
         defaultDate={selectedDate}
         slots={slots}
         currentUser={user}
@@ -2095,7 +2096,7 @@ export function AppointmentsScreen() {
           void refresh();
           setWalkinOpen(false);
         }}
-        patients={patients}
+        patients={allSelectablePatients}
         doctors={doctors}
         clinicId={clinic?.clinic_id ?? ''}
         currentUser={user}
@@ -2674,7 +2675,7 @@ function BookingModal({ open, onClose, onSaved, patients, doctors, clinicId, def
   const [saving, setSaving] = useState(false);
 
   const availableDoctors = useMemo(() => {
-    let list = [...doctors];
+    const list = [...doctors];
     if (currentUser?.name) {
       const exists = list.some(d => 
         (d.id && currentUser.id && d.id === currentUser.id) ||
@@ -2770,6 +2771,7 @@ function BookingModal({ open, onClose, onSaved, patients, doctors, clinicId, def
       await setDoc(apptRef, {
         clinic_id: clinicId,
         patient_id: patientId,
+        is_sub_patient: Boolean((patObj as any)?.is_relative),
         patient_phone: patObj?.phone || null,
         patient_name: patObj?.name || patientQuery || null,
         doctor_id: doctorId || null,
@@ -2859,7 +2861,7 @@ function BookingModal({ open, onClose, onSaved, patients, doctors, clinicId, def
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="label">Date</label>
-            <input type="date" min={todayISO()} className="input" value={formatDobForInput(date)} onChange={(e) => setDate(e.target.value)} />
+            <input type="date" min={todayISO()} className="input" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
           <div>
             <label className="label">Time</label>
@@ -2981,7 +2983,7 @@ function WalkInModal({ open, onClose, onSaved, patients, clinicId, doctors, curr
   };
 
   const availableDoctors = useMemo(() => {
-    let list = [...doctors];
+    const list = [...doctors];
     if (currentUser?.name) {
       const exists = list.some(d => 
         (d.id && currentUser.id && d.id === currentUser.id) ||
@@ -3115,8 +3117,10 @@ function WalkInModal({ open, onClose, onSaved, patients, clinicId, doctors, curr
         await updateDoc(pRef, { patient_id: pRef.id });
         finalPatientId = pRef.id;
       } else {
+        const selectedExisting = patients.find(p => p.patient_id === finalPatientId);
+        const targetCol = (selectedExisting as any)?.is_relative ? 'sub_patients' : 'patients';
         // Keep patient document updated with any new/modified details
-        await updateDoc(doc(db, 'patients', finalPatientId), {
+        await updateDoc(doc(db, targetCol, finalPatientId), {
           phone: patientPhone.trim(),
           email: patientEmail.trim().toLowerCase(),
           emergency_contact_name: attendantName.trim(),
@@ -3146,6 +3150,7 @@ function WalkInModal({ open, onClose, onSaved, patients, clinicId, doctors, curr
       await setDoc(apptRef, {
         clinic_id: clinicId,
         patient_id: finalPatientId,
+        is_sub_patient: Boolean((patients.find(p => p.patient_id === finalPatientId) as any)?.is_relative),
         patient_phone: patientPhone.trim(),
         patient_name: finalPatientName,
         patient_email: patientEmail.trim().toLowerCase(),

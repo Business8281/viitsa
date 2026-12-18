@@ -3,11 +3,13 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { db } from '../lib/firebase';
 import { doc, getDoc, collection, query, where, getDocs, limit } from 'firebase/firestore';
 import { PrescriptionView, type PrescriptionData } from '../components/PrescriptionView';
+import { useAuth } from '../lib/auth';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 
 export function PrescriptionPreviewPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { clinic: authClinic } = useAuth();
   const consultId = searchParams.get('id') || searchParams.get('consultationId');
   const patientId = searchParams.get('patientId');
 
@@ -128,7 +130,7 @@ export function PrescriptionPreviewPage() {
       <PrescriptionView
         consultation={consultation}
         patient={patient}
-        clinic={clinic}
+        clinic={clinic || authClinic}
         standalone={true}
         onClose={() => navigate(-1)}
       />

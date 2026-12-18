@@ -32,10 +32,10 @@ export function PrivacyPolicyPage() {
                 Privacy Policy & Health Data Governance
               </h1>
               <p className="text-slate-300 text-base sm:text-lg max-w-3xl leading-relaxed">
-                Operated by <strong>TIV Technologies Private Limited</strong> under the brand <strong>VIITSA</strong>. This Privacy Policy details our technical architecture, data handling safeguards, user rights, and compliance with the <strong>Digital Personal Data Protection Act (DPDPA), 2023</strong> and national digital health frameworks.
+                Operated by <strong>TIIV Technologies Private Limited</strong> under the brand <strong>VIITSA</strong>. This Privacy Policy details our technical architecture, data handling safeguards, user rights, and compliance with the <strong>Digital Personal Data Protection Act (DPDPA), 2023</strong> and national digital health frameworks.
               </p>
               <div className="flex flex-wrap items-center gap-6 mt-6 pt-6 border-t border-white/10 text-xs text-slate-400">
-                <span><strong>Data Fiduciary:</strong> TIV Technologies Private Limited</span>
+                <span><strong>Data Fiduciary:</strong> TIIV Technologies Private Limited</span>
                 <span><strong>Platform:</strong> VIITSA</span>
                 <span><strong>Regulatory Scope:</strong> DPDPA 2023 • DPDPA Rules 2025 • IT Act 2000 • ABDM HDMP</span>
                 <span><strong>Last Updated:</strong> October 2026</span>
@@ -158,7 +158,7 @@ export function PrivacyPolicyPage() {
                   <li><strong>Right to Access & Summary:</strong> Request a summary of your personal data processed by VIITSA and the identities of any data processors with whom it has been shared.</li>
                   <li><strong>Right to Correction & Updating:</strong> Request the correction of misleading or inaccurate personal data and the completion of incomplete information.</li>
                   <li><strong>Right to Erasure:</strong> Request the erasure of personal data that is no longer necessary for the purpose for which it was gathered, subject to statutory medical retention obligations.</li>
-                  <li><strong>Right to Grievance Redressal:</strong> Avail of an accessible grievance redressal mechanism provided by TIV Technologies Private Limited.</li>
+                  <li><strong>Right to Grievance Redressal:</strong> Avail of an accessible grievance redressal mechanism provided by TIIV Technologies Private Limited.</li>
                   <li><strong>Right to Nominate:</strong> Nominate another individual to exercise your data rights in the event of death or incapacity.</li>
                 </ul>
               </div>
@@ -237,7 +237,7 @@ export function PrivacyPolicyPage() {
                 </p>
                 <div className="bg-slate-50 rounded-2xl p-6 border border-slate-200 space-y-2">
                   <p className="font-bold text-slate-900 text-base">Grievance Redressal Officer</p>
-                  <p className="text-slate-700"><strong>Company:</strong> TIV Technologies Private Limited (VIITSA)</p>
+                  <p className="text-slate-700"><strong>Company:</strong> TIIV Technologies Private Limited (VIITSA)</p>
                   <p className="text-slate-700"><strong>Email:</strong> <a href="mailto:grievance@viitsa.com" className="text-emerald-600 font-semibold">grievance@viitsa.com</a> / <a href="mailto:support@viitsa.com" className="text-emerald-600 font-semibold">support@viitsa.com</a></p>
                   <p className="text-slate-700"><strong>Jurisdiction:</strong> Hyderabad, Telangana, India</p>
                   <p className="text-xs text-slate-500 pt-2 border-t border-slate-200">

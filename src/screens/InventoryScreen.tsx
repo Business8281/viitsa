@@ -25,7 +25,7 @@ export function InventoryScreen() {
     if (category !== 'all') list = list.filter((i) => i.category === category);
     if (query) {
       const q = query.toLowerCase();
-      list = list.filter((i) => i.name.toLowerCase().includes(q) || i.supplier?.toLowerCase().includes(q));
+      list = list.filter((i) => (i.name || '').toLowerCase().includes(q) || i.supplier?.toLowerCase().includes(q));
     }
     return list;
   }, [inventory, query, category]);
@@ -34,7 +34,7 @@ export function InventoryScreen() {
     const ok = inventory.filter((i) => i.quantity > i.reorder_level).length;
     const low = inventory.filter((i) => i.quantity > 0 && i.quantity <= i.reorder_level).length;
     const critical = inventory.filter((i) => i.quantity <= 0).length;
-    const value = inventory.reduce((s, i) => s + Number(i.quantity) * Number(i.cost_per_unit), 0);
+    const value = inventory.reduce((s, i) => s + (Number(i.quantity) || 0) * (Number(i.cost_per_unit) || 0), 0);
     return { ok, low, critical, value };
   }, [inventory]);
 

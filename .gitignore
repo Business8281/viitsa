@@ -53,4 +53,6 @@ functions/test-*
 antigravity-skills/
 *.tsbuildinfo
 __pycache__/
+._*
+graphify-out/
 

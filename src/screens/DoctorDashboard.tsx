@@ -578,7 +578,7 @@ function NextPatientPanel({ appt, patient, onViewDossier }: { appt: Appointment;
         <Info label="Blood" value={patient.blood_group ?? '—'} />
         <Info label="Token" value={`#${appt.token_number ?? '—'}`} />
         <Info label="Time" value={formatTime(appt.time_slot)} />
-        <Info label="Triage" value={appt.triage_level.toUpperCase()} tone={appt.triage_level === 'urgent' ? 'danger' : appt.triage_level === 'moderate' ? 'warning' : 'normal'} />
+        <Info label="Triage" value={(appt.triage_level || 'normal').toUpperCase()} tone={appt.triage_level === 'urgent' ? 'danger' : appt.triage_level === 'moderate' ? 'warning' : 'normal'} />
       </div>
 
       <button
@@ -772,7 +772,8 @@ function ConsultationModal({
         docRef.id
       );
       if (markDone) {
-        await updateDoc(doc(db, 'appointments', appt.appointment_id!), { status: 'done' });
+        const apptId = appt.appointment_id || appt.appt_id;
+          if (apptId) await updateDoc(doc(db, 'appointments', apptId), { status: 'done' });
       }
       toast(markDone ? 'Consultation saved & marked done.' : 'Consultation saved.', 'success');
       onSaved();
@@ -880,7 +881,7 @@ function ConsultationModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="label">Follow-up date</label>
-                  <input type="date" min={todayISO()} className="input" value={formatDobForInput(followUp)} onChange={(e) => setFollowUp(e.target.value)} />
+                  <input type="date" min={todayISO()} className="input" value={followUp} onChange={(e) => setFollowUp(e.target.value)} />
                 </div>
                 <div>
                   <label className="label">Notes</label>

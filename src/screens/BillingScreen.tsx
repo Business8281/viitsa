@@ -20,7 +20,8 @@ type StatusFilterKey = 'all' | 'paid' | 'pending';
 
 export function BillingScreen() {
   const { clinic, user } = useAuth();
-  const { bills, patients, inventory, loading, refresh } = useClinicData();
+  const { bills, patients, subPatients, inventory, loading, refresh } = useClinicData();
+  const allSelectablePatients = useMemo(() => [...patients, ...subPatients], [patients, subPatients]);
   const { toast } = useToast();
 
   // Live Date Range Calendar Filter
@@ -355,7 +356,7 @@ export function BillingScreen() {
         onClose={() => setOpen(false)}
         onSaved={() => { setOpen(false); void refresh(); }}
         clinicId={clinic?.clinic_id ?? ''}
-        patients={patients}
+        patients={allSelectablePatients}
         inventory={inventory}
         clinic={clinic}
         currentUser={user}

@@ -169,7 +169,7 @@ export function InvoicePreviewPage() {
     city: 'Hyderabad, Telangana 500033',
     phone: '+91 73961 11081',
     email: 'care@apollocitycare.com',
-    logo_url: null,
+    logo_url: (clinic as any)?.logo_url || null,
     gstin: '36AAAAA0000A1Z5',
     registration_number: 'TS/MED/2024/99120',
     owner_name: 'Dr. Samantha Rao',

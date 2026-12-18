@@ -449,7 +449,7 @@ export function ClinicLoginPage() {
         return;
       }
       // 2. Verification documents upload must be completed second
-      const isDocsDone = u.clinic_documents_uploaded === true || c?.clinic_documents_uploaded === true;
+      const isDocsDone = u.clinic_documents_uploaded === true || c?.documents_uploaded === true;
       if (!isDocsDone) {
         navigate('/clinic/upload-documents', { replace: true });
         return;

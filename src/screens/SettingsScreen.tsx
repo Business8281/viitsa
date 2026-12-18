@@ -19,7 +19,7 @@ import {
 } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
-import { initializeApp } from "firebase/app";
+import { initializeApp, getApps } from "firebase/app";
 import { getAuth, createUserWithEmailAndPassword, sendPasswordResetEmail, updatePassword } from "firebase/auth";
 import { assertPasswordUniqueness, claimPasswordHash, getPasswordValidationError } from '../lib/passwordSecurity';
 import { PasswordRequirementsGuide } from '../components/PasswordRequirementsGuide';
@@ -536,7 +536,7 @@ export function SettingsScreen() {
       }
 
       // create user with secondary app to avoid logging out the current user
-      const secondaryApp = initializeApp(firebaseConfig, "Secondary");
+      const secondaryApp = getApps().find(a => a.name === 'Secondary') || initializeApp(firebaseConfig, 'Secondary');
       const secondaryAuth = getAuth(secondaryApp);
       
       const userCredential = await createUserWithEmailAndPassword(secondaryAuth, data.email.toLowerCase(), data.password);
@@ -2813,9 +2813,12 @@ function PatientAccessTab({ clinicId, clinicName, clinicPhone }: { clinicId: str
                 <div className="w-full space-y-3">
                   <div className="h-2 w-full bg-gradient-to-r from-teal-600 via-emerald-600 to-teal-700 rounded-full mb-4" />
                   
-                  <div className="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-800 border border-emerald-200 px-4 py-1 rounded-full text-xs font-bold tracking-wider uppercase">
-                    <ShieldCheck size={14} className="text-emerald-700" />
-                    Verified Clinic Online Access
+                  <div className="inline-flex items-center gap-2 bg-white/90 backdrop-blur-sm border border-slate-200/80 shadow-[0_1px_3px_rgba(0,0,0,0.04)] px-3.5 py-1.5 rounded-full">
+                    <span className="text-[10px] font-semibold tracking-[0.14em] text-slate-400 uppercase">Powered by</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <img src="/logo.png" alt="VIITSA" className="h-4 w-auto object-contain mix-blend-multiply" />
+                      <span className="text-xs font-bold tracking-tight text-slate-900">VIITSA</span>
+                    </span>
                   </div>
 
                   {/* CLINIC NAME (HUGE AND BOLD AT TOP) */}
@@ -2859,34 +2862,33 @@ function PatientAccessTab({ clinicId, clinicName, clinicPhone }: { clinicId: str
 
                 {/* BOTTOM: HUGE BOOK APPOINTMENT BANNER & INSTRUCTIONS */}
                 <div className="w-full space-y-4 pt-2">
-                  <div className="w-full bg-[#0F6E56] text-white text-center font-black text-2xl sm:text-3xl md:text-4xl py-4 px-8 rounded-2xl tracking-wider uppercase shadow-lg">
+                  <div className="w-full bg-gradient-to-r from-[#0F6E56] to-[#0D5C48] text-white text-center font-bold text-2xl sm:text-3xl py-4 px-8 rounded-2xl tracking-[0.12em] uppercase shadow-md shadow-emerald-950/10">
                     BOOK APPOINTMENT
                   </div>
 
                   {/* 3 Step Guide */}
                   <div className="grid grid-cols-3 gap-3 text-center pt-1">
-                    <div className="bg-slate-50 border border-slate-200 p-2.5 rounded-xl">
-                      <div className="text-lg mb-0.5">📱</div>
-                      <p className="text-xs font-bold text-slate-800">1. Open Camera</p>
-                      <p className="text-[10px] text-slate-500">Camera or Google Lens</p>
+                    <div className="bg-slate-50/80 border border-slate-200/70 p-3 rounded-2xl">
+                      <div className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold flex items-center justify-center mx-auto mb-1.5">1</div>
+                      <p className="text-xs font-semibold text-slate-900">Open Camera</p>
+                      <p className="text-[10px] text-slate-500 mt-0.5">Camera or Google Lens</p>
                     </div>
-                    <div className="bg-slate-50 border border-slate-200 p-2.5 rounded-xl">
-                      <div className="text-lg mb-0.5">🎯</div>
-                      <p className="text-xs font-bold text-slate-800">2. Point at QR</p>
-                      <p className="text-[10px] text-slate-500">Tap the link banner</p>
+                    <div className="bg-slate-50/80 border border-slate-200/70 p-3 rounded-2xl">
+                      <div className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold flex items-center justify-center mx-auto mb-1.5">2</div>
+                      <p className="text-xs font-semibold text-slate-900">Point at QR</p>
+                      <p className="text-[10px] text-slate-500 mt-0.5">Tap the link banner</p>
                     </div>
-                    <div className="bg-slate-50 border border-slate-200 p-2.5 rounded-xl">
-                      <div className="text-lg mb-0.5">⏱️</div>
-                      <p className="text-xs font-bold text-slate-800">3. Book in 30 Secs</p>
-                      <p className="text-[10px] text-slate-500">Pick doctor & time slot</p>
+                    <div className="bg-slate-50/80 border border-slate-200/70 p-3 rounded-2xl">
+                      <div className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold flex items-center justify-center mx-auto mb-1.5">3</div>
+                      <p className="text-xs font-semibold text-slate-900">Book in 30 Secs</p>
+                      <p className="text-[10px] text-slate-500 mt-0.5">Pick doctor &amp; time slot</p>
                     </div>
                   </div>
 
-
                   {/* Footer Tag */}
-                  <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-400">
+                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
                     <span>✓ Zero Waiting in Lines</span>
-                    <span className="font-semibold text-slate-500">VIITSA Smart Clinic System</span>
+                    <span className="font-semibold text-slate-600 tracking-tight">VIITSA Smart Clinic System</span>
                     <span>✓ Instant SMS Confirmation</span>
                   </div>
                 </div>
@@ -2931,7 +2933,7 @@ function UserManagement({
   const isDoctor = (u: User) => {
     const r = (u.role || '').toLowerCase();
     const ut = ((u as any).user_type || '').toLowerCase();
-    return r === 'clinic_doctor' || r === 'doctor' || ut === 'clinic_doctor' || (Boolean(u.specialisation) && r !== 'patient');
+    return r === 'clinic_doctor' || r === 'doctor' || ut === 'clinic_doctor' || ut === 'doctor';
   };
 
   const isStaff = (u: User) => {
@@ -3886,7 +3888,7 @@ function EditUserModal({
           </div>
           <div>
             <label className="label">Phone Number</label>
-            <input className="input" value={phone} onChange={e => setPhone(e.target.value)} placeholder="+91 9876543210" />
+            <input type="tel" inputMode="numeric" maxLength={10} className="input" value={phone} onChange={e => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="10-digit mobile number" />
           </div>
         </div>
 
@@ -4173,7 +4175,7 @@ function AddUserModal({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div><label className="label">Email Address *</label><input type="email" className="input" value={email} onChange={e => setEmail(e.target.value)} placeholder="doctor@clinic.com" /></div>
-          <div><label className="label">Phone Number</label><input className="input" value={phone} onChange={e => setPhone(e.target.value)} placeholder="+91 9876543210" /></div>
+          <div><label className="label">Phone Number</label><input type="tel" inputMode="numeric" maxLength={10} className="input" value={phone} onChange={e => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="10-digit mobile number" /></div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

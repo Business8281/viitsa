@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { db, storage } from '../lib/firebase';
-import { collection, onSnapshot, doc, updateDoc, setDoc, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, onSnapshot, doc, updateDoc, setDoc, addDoc, serverTimestamp, getDocs, query, where, limit } from 'firebase/firestore';
 import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import { 
   Calendar, FileText, Pill, Receipt, Activity, Clock, 
@@ -42,6 +42,11 @@ export function PatientFullDetails({ patientId, patientName, patient }: PatientF
   const [aiSessions, setAiSessions] = useState<any[]>([]);
   const [patientClinicLinks, setPatientClinicLinks] = useState<any[]>([]);
   const [liveProfile, setLiveProfile] = useState<any>(patient || null);
+  const isSubPatient = Boolean((patient as any)?.is_relative);
+
+  useEffect(() => {
+    setLiveProfile(patient || null);
+  }, [patient]);
   const [completingApptId, setCompletingApptId] = useState<string | null>(null);
   const [uploadReportsModalOpen, setUploadReportsModalOpen] = useState(false);
   const [selectedPrescriptionConsultation, setSelectedPrescriptionConsultation] = useState<any | null>(null);
@@ -80,6 +85,50 @@ export function PatientFullDetails({ patientId, patientName, patient }: PatientF
     setEditingDemographics(true);
   };
 
+  const [subPatients, setSubPatients] = useState<any[]>([]);
+  const [primaryPatientInfo, setPrimaryPatientInfo] = useState<{ name: string; address: string } | null>(null);
+
+  useEffect(() => {
+    if (!isSubPatient) {
+      setPrimaryPatientInfo(null);
+      return;
+    }
+    const digits = ((patient as any)?.parent_phone || patient?.phone || '').replace(/\D/g, '').slice(-10);
+    if (!digits) return;
+    let active = true;
+    const candidates = [digits, `+91${digits}`, `91${digits}`];
+    Promise.all([
+      getDocs(query(collection(db, 'patients'), where('phone', 'in', candidates), limit(10))),
+      getDocs(query(collection(db, 'patient_accounts'), where('phone', 'in', candidates), limit(5))),
+    ])
+      .then(([pSnap, paSnap]) => {
+        if (!active) return;
+        const merged: any = Object.assign({}, ...pSnap.docs.map(d => d.data()), ...paSnap.docs.map(d => d.data()));
+        setPrimaryPatientInfo({
+          name: merged.name || merged.full_name || '',
+          address: merged.address || '',
+        });
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [isSubPatient, (patient as any)?.parent_phone, patient?.phone]);
+
+  useEffect(() => {
+    if (isSubPatient) {
+      setSubPatients([]);
+      return;
+    }
+    const phone = (patient?.phone || '').replace(/\D/g, '').slice(-10);
+    if (!phone) {
+      setSubPatients([]);
+      return;
+    }
+    const candidates = [phone, `+91${phone}`, `91${phone}`];
+    getDocs(query(collection(db, 'sub_patients'), where('parent_phone', 'in', candidates)))
+      .then(snap => setSubPatients(snap.docs.map(d => ({ id: d.id, ...d.data() }))))
+      .catch(err => console.warn('Failed to load sub_patients:', err));
+  }, [isSubPatient, patient?.phone]);
+
   const handleEditDemoDobChange = (newDob: string) => {
     let calcAge = editDemoForm.age;
     if (newDob) {
@@ -112,12 +161,18 @@ export function PatientFullDetails({ patientId, patientName, patient }: PatientF
     };
 
     try {
-      if (pDocId) {
-        await setDoc(doc(db, 'patients', pDocId), payload, { merge: true });
-      }
-      const accId = currentProfile?.account_id || (pDocId?.startsWith('pat_') ? pDocId : null);
-      if (accId) {
-        await setDoc(doc(db, 'patient_accounts', accId), payload, { merge: true });
+      if (isSubPatient) {
+        if (pDocId) {
+          await setDoc(doc(db, 'sub_patients', pDocId), payload, { merge: true });
+        }
+      } else {
+        if (pDocId) {
+          await setDoc(doc(db, 'patients', pDocId), payload, { merge: true });
+        }
+        const accId = currentProfile?.account_id || (pDocId?.startsWith('pat_') ? pDocId : null);
+        if (accId) {
+          await setDoc(doc(db, 'patient_accounts', accId), payload, { merge: true });
+        }
       }
       setLiveProfile((prev: any) => ({
         ...(prev || {}),
@@ -147,11 +202,12 @@ export function PatientFullDetails({ patientId, patientName, patient }: PatientF
     if (patient?.patient_code) ids.add(patient.patient_code);
     if (patient?.display_id) ids.add(patient.display_id);
 
-    // Cross-match with memory-cached clinic patients
+    // Cross-match with memory-cached clinic patients (skip phone match for sub-patients so records stay isolated)
+    const isSubPatient = Boolean((patient as any)?.is_relative);
     const matched = clinicData.patients.find(p => 
       p.patient_id === patientId ||
       (p.id_number && p.id_number === patient?.id_number) ||
-      (patient?.phone && p.phone && p.phone.replace(/\D/g, '') === patient.phone.replace(/\D/g, ''))
+      (!isSubPatient && patient?.phone && p.phone && p.phone.replace(/\D/g, '') === patient.phone.replace(/\D/g, ''))
     );
     if (matched) {
       if (matched.patient_id) ids.add(matched.patient_id);
@@ -180,9 +236,30 @@ export function PatientFullDetails({ patientId, patientName, patient }: PatientF
     return patientDisplayName.toLowerCase() || null;
   }, [patientDisplayName]);
 
+  const subPatientIds = useMemo(() => {
+    const s = new Set<string>();
+    (clinicData.subPatients || []).forEach((sp: any) => {
+      if (sp.patient_id) s.add(sp.patient_id);
+      if (sp.id) s.add(sp.id);
+    });
+    subPatients.forEach((sp: any) => {
+      if (sp.patient_id) s.add(sp.patient_id);
+      if (sp.id) s.add(sp.id);
+    });
+    return s;
+  }, [clinicData.subPatients, subPatients]);
+
   const matchesPatient = useCallback((item: any) => {
     if (!item) return false;
     const pId = item.patient_id || item.user_id || item.account_id || item.patient_account_id || item.id_number;
+    // Sub-patient: match strictly by sub-patient ID only (never by shared phone/email/name)
+    if (isSubPatient) {
+      return Boolean(pId && targetIds.includes(pId));
+    }
+    // Primary patient: exclude records belonging to any sub-patient even if they carry the shared phone
+    if (item.is_sub_patient === true || (pId && subPatientIds.has(pId))) {
+      return false;
+    }
     if (pId && targetIds.includes(pId)) return true;
     if (targetPhone) {
       const itemPhone = (item.patient_phone || item.phone || item.mobile || '').replace(/\D/g, '');
@@ -201,7 +278,7 @@ export function PatientFullDetails({ patientId, patientName, patient }: PatientF
       }
     }
     return false;
-  }, [targetIds, targetPhone, targetEmail, targetName]);
+  }, [isSubPatient, subPatientIds, targetIds, targetPhone, targetEmail, targetName]);
 
   // Combined fast appointments (instant in-memory cache + live DB updates)
   const appointments = useMemo(() => {
@@ -259,8 +336,22 @@ export function PatientFullDetails({ patientId, patientName, patient }: PatientF
 
     let mounted = true;
 
-    // 1. Patient Accounts & Users for complete profile hydration
-    const unsubAccounts = onSnapshot(collection(db, 'patient_accounts'), (snap) => {
+    // 1. Live profile hydration: sub_patients doc for relatives, patient_accounts for primary patients
+    const unsubAccounts = isSubPatient
+      ? (patientId
+          ? onSnapshot(doc(db, 'sub_patients', patientId), (snap) => {
+              if (snap.exists() && mounted) {
+                setLiveProfile((prev: any) => ({
+                  ...(prev || {}),
+                  ...snap.data(),
+                  id: snap.id,
+                  patient_id: snap.id,
+                  is_relative: true,
+                }));
+              }
+            })
+          : () => {})
+      : onSnapshot(collection(db, 'patient_accounts'), (snap) => {
       const match = snap.docs.find(d => {
         const dData = d.data();
         return d.id === patientId || targetIds.includes(d.id) || matchesPatient(dData);
@@ -319,7 +410,7 @@ export function PatientFullDetails({ patientId, patientName, patient }: PatientF
       if (!mounted) return;
       snap.docs.forEach(d => {
         const data = d.data();
-        if (matchesPatient(data) || targetIds.includes(data.patient_id) || targetIds.includes(data.account_id)) {
+        if (matchesPatient(data)) {
           reportMap.set(d.id, { id: d.id, report_id: d.id, ...data });
         }
       });
@@ -336,7 +427,7 @@ export function PatientFullDetails({ patientId, patientName, patient }: PatientF
       if (!mounted) return;
       snap.docs.forEach(d => {
         const data = d.data();
-        if (matchesPatient(data) || targetIds.includes(data.patient_id) || targetIds.includes(data.account_id)) {
+        if (matchesPatient(data)) {
           reportMap.set(d.id, { id: d.id, report_id: d.id, ...data });
         }
       });
@@ -408,7 +499,7 @@ export function PatientFullDetails({ patientId, patientName, patient }: PatientF
       if (!mounted) return;
       const list = snap.docs
         .map(d => ({ link_id: d.id, ...d.data() }))
-        .filter((l: any) => matchesPatient(l) || targetIds.includes(l.patient_id) || targetIds.includes(l.account_id));
+        .filter((l: any) => matchesPatient(l));
       setPatientClinicLinks(list);
     }, (err) => console.warn('Patient clinic links live sync:', err));
 
@@ -756,55 +847,99 @@ export function PatientFullDetails({ patientId, patientName, patient }: PatientF
                   <span className="text-slate-400 block mb-0.5">Age & Gender</span>
                   <span className="font-semibold text-slate-800">{currentProfile.age ?? '—'} yrs · {currentProfile.gender ?? '—'}</span>
                 </div>
-                <div>
-                  <span className="text-slate-400 block mb-0.5">Date of Birth (DOB)</span>
-                  <span className="font-semibold text-slate-800">{currentProfile.dob ? formatDate(currentProfile.dob) : '—'}</span>
-                </div>
-                <div>
-                  <span className="text-slate-400 block mb-0.5 flex items-center gap-1">
-                    <Phone size={11} /> Primary Contact Phone
-                  </span>
-                  {currentProfile.phone ? (
+                {currentProfile.dob && (
+                  <div>
+                    <span className="text-slate-400 block mb-0.5">Date of Birth (DOB)</span>
+                    <span className="font-semibold text-slate-800">{formatDate(currentProfile.dob)}</span>
+                  </div>
+                )}
+                {currentProfile.phone && (
+                  <div>
+                    <span className="text-slate-400 block mb-0.5 flex items-center gap-1">
+                      <Phone size={11} /> Primary Contact Phone
+                    </span>
                     <a href={`tel:${currentProfile.phone}`} className="font-semibold text-primary hover:underline">{currentProfile.phone}</a>
-                  ) : (
-                    <span className="text-slate-500">—</span>
-                  )}
-                </div>
-                <div>
-                  <span className="text-slate-400 block mb-0.5 flex items-center gap-1">
-                    <Mail size={11} /> Email Address
-                  </span>
-                  {currentProfile.email ? (
-                    <a href={`mailto:${currentProfile.email}`} className="font-semibold text-primary hover:underline truncate block">{currentProfile.email}</a>
-                  ) : (
-                    <span className="text-slate-500">—</span>
-                  )}
-                </div>
-                <div>
-                  <span className="text-slate-400 block mb-0.5 flex items-center gap-1">
-                    <MapPin size={11} /> Residential Address
-                  </span>
-                  <span className="font-semibold text-slate-800">{currentProfile.address || 'Not provided'}</span>
-                </div>
-                <div>
-                  <span className="text-slate-400 block mb-0.5">Emergency Contact</span>
-                  <span className="font-semibold text-slate-800">{currentProfile.emergency_contact_name || '—'}</span>
-                </div>
-                <div>
-                  <span className="text-slate-400 block mb-0.5">Emergency Phone</span>
-                  {currentProfile.emergency_contact_phone ? (
+                  </div>
+                )}
+                {isSubPatient ? (
+                  (currentProfile.parent_name || primaryPatientInfo?.name) && (
+                    <div>
+                      <span className="text-slate-400 block mb-0.5 flex items-center gap-1">
+                        <User size={11} /> Primary Patient
+                      </span>
+                      <span className="font-semibold text-slate-800">
+                        {currentProfile.parent_name || primaryPatientInfo?.name}
+                      </span>
+                    </div>
+                  )
+                ) : (
+                  currentProfile.email && (
+                    <div>
+                      <span className="text-slate-400 block mb-0.5 flex items-center gap-1">
+                        <Mail size={11} /> Email Address
+                      </span>
+                      <a href={`mailto:${currentProfile.email}`} className="font-semibold text-primary hover:underline truncate block">{currentProfile.email}</a>
+                    </div>
+                  )
+                )}
+                {((isSubPatient ? (primaryPatientInfo?.address || currentProfile.address) : currentProfile.address)) && (
+                  <div>
+                    <span className="text-slate-400 block mb-0.5 flex items-center gap-1">
+                      <MapPin size={11} /> Residential Address
+                    </span>
+                    <span className="font-semibold text-slate-800">
+                      {isSubPatient
+                        ? (primaryPatientInfo?.address || currentProfile.address)
+                        : currentProfile.address}
+                    </span>
+                  </div>
+                )}
+                {currentProfile.emergency_contact_name && (
+                  <div>
+                    <span className="text-slate-400 block mb-0.5">Emergency Contact</span>
+                    <span className="font-semibold text-slate-800">{currentProfile.emergency_contact_name}</span>
+                  </div>
+                )}
+                {currentProfile.emergency_contact_phone && (
+                  <div>
+                    <span className="text-slate-400 block mb-0.5">Emergency Phone</span>
                     <a href={`tel:${currentProfile.emergency_contact_phone}`} className="font-semibold text-red-600 hover:underline">
                       {currentProfile.emergency_contact_phone}
                     </a>
-                  ) : (
-                    <span className="text-slate-500">—</span>
-                  )}
+                  </div>
+                )}
+                {currentProfile.created_at && (
+                  <div>
+                    <span className="text-slate-400 block mb-0.5">Registration Date</span>
+                    <span className="font-semibold text-slate-800">{formatDate(currentProfile.created_at)}</span>
+                  </div>
+                )}
+              </div>
+
+            {!isSubPatient && subPatients.length > 0 && (
+              <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs mt-4">
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                    Linked Relatives / Sub-Patients ({subPatients.length})
+                  </span>
                 </div>
-                <div>
-                  <span className="text-slate-400 block mb-0.5">Registration Date</span>
-                  <span className="font-semibold text-slate-800">{formatDate(currentProfile.created_at)}</span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {subPatients.map(sp => (
+                    <div key={sp.id} className="bg-slate-50 rounded-xl border border-slate-200 p-3 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-slate-900 truncate">{sp.name}</p>
+                        <p className="text-xs text-slate-500 capitalize">
+                          {sp.relationship || 'Relative'}{sp.age ? ` · ${sp.age} yrs` : ''}{sp.gender ? ` · ${sp.gender}` : ''}
+                        </p>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 capitalize shrink-0">
+                        {sp.is_emergency ? 'Emergency' : (sp.relationship || 'Relative')}
+                      </span>
+                    </div>
+                  ))}
                 </div>
               </div>
+            )}
 
               {/* Current Medications */}
               {currentProfile.current_medications && currentProfile.current_medications.length > 0 && currentProfile.current_medications[0] !== 'None' && (
@@ -1759,6 +1894,7 @@ function UploadPatientReportsModal({
                   report_id: docRef.id,
                   id: docRef.id,
                   patient_id: patientId || patient?.patient_id || patient?.id,
+                  is_sub_patient: Boolean((patient as any)?.is_relative),
                   account_id: patient?.account_id || null,
                   clinic_id: clinic?.clinic_id || null,
                   doctor_id: patient?.doctor_id || user?.uid || null,

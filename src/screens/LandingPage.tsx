@@ -4,10 +4,18 @@ import {
   Activity, ArrowRight, BarChart3, Building2, Calendar, CreditCard,
   FileText, Heart, LayoutDashboard, Lock, QrCode, Shield, Smartphone,
   Stethoscope, Users, Zap, Menu, X, Brain, Mic, Globe, CheckCircle,
-  TrendingUp, ShieldCheck, Sparkles, BrainCircuit, HeartPulse, Linkedin,
+  TrendingUp, ShieldCheck, Sparkles, BrainCircuit, HeartPulse, Youtube, Facebook,
   Instagram, Mail, Phone as PhoneIcon, Globe2, Check, Printer, Tablet, Home,
 } from 'lucide-react';
 import { ViitsaLogo } from '../components/ViitsaLogo';
+import { db } from '../lib/firebase';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { RegExpMatcher, englishDataset, englishRecommendedTransformers } from 'obscenity';
+
+const profanityMatcher = new RegExpMatcher({
+  ...englishDataset.build(),
+  ...englishRecommendedTransformers,
+});
 
 // ────────────────────────────────────────────────────────────────────
 // Helpers
@@ -70,6 +78,54 @@ export function LandingPage() {
   const [workflowTab, setWorkflowTab] = useState<'clinic' | 'patient'>('clinic');
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('monthly');
   const [floatOffset, setFloatOffset] = useState(0);
+  const [contactForm, setContactForm] = useState({
+    firstName: '',
+    lastName: '',
+    email: '',
+    phone: '',
+    clinicName: '',
+    message: '',
+  });
+  const [contactSending, setContactSending] = useState(false);
+  const [contactSent, setContactSent] = useState(false);
+  const [contactError, setContactError] = useState('');
+
+  const handleContactSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!contactForm.firstName.trim() || !contactForm.email.trim() || !contactForm.message.trim()) {
+      setContactError('Please fill in your name, email, and message.');
+      return;
+    }
+    if (contactForm.phone.length !== 10) {
+      setContactError('Please enter a valid 10-digit phone number.');
+      return;
+    }
+    if ([contactForm.firstName, contactForm.lastName, contactForm.clinicName, contactForm.message].some(v => profanityMatcher.hasMatch(v))) {
+      setContactError('Please remove inappropriate language before sending.');
+      return;
+    }
+    setContactSending(true);
+    setContactError('');
+    try {
+      await addDoc(collection(db, 'contact_messages'), {
+        first_name: contactForm.firstName.trim(),
+        last_name: contactForm.lastName.trim(),
+        email: contactForm.email.trim(),
+        phone: contactForm.phone,
+        clinic_name: contactForm.clinicName.trim(),
+        message: contactForm.message.trim(),
+        status: 'unread',
+        created_at: serverTimestamp(),
+      });
+      setContactSent(true);
+      setContactForm({ firstName: '', lastName: '', email: '', phone: '', clinicName: '', message: '' });
+    } catch (err) {
+      console.error('Failed to send contact message:', err);
+      setContactError('Could not send message. Please try again.');
+    } finally {
+      setContactSending(false);
+    }
+  };
 
   useEffect(() => {
     const t = setInterval(() => setFloatOffset(p => p + 1), 60);
@@ -123,7 +179,7 @@ export function LandingPage() {
   const floatingCards = [
     { icon: Brain, label: 'AI Navigator', desc: 'Instant symptom triage & voice care', color: 'from-emerald-500 to-teal-500', badge: 'EN • HI • TE' },
     { icon: Calendar, label: 'Appointments', desc: 'Smart slots & conflict resolution', color: 'from-blue-500 to-cyan-500', badge: 'Automated' },
-    { icon: FileText, label: 'Medical Records', desc: 'Encrypted EHR timeline & lab files', color: 'from-orange-500 to-amber-500', badge: 'HIPAA Safe' },
+    { icon: FileText, label: 'Medical Records', desc: 'Encrypted EHR timeline & lab files', color: 'from-orange-500 to-amber-500', badge: 'ABDM Safe' },
     { icon: BarChart3, label: 'Analytics', desc: 'Live clinic metrics & revenue flow', color: 'from-violet-500 to-purple-500', badge: 'Real-time' },
     { icon: CreditCard, label: 'Payments', desc: 'One-click UPI, claims & invoicing', color: 'from-rose-500 to-pink-500', badge: 'Instant UPI' },
     { icon: Heart, label: 'Patient Care', desc: 'Automated follow-ups & wellness', color: 'from-red-500 to-rose-500', badge: '24/7 Care' },
@@ -144,15 +200,14 @@ export function LandingPage() {
                 <button
                   key={item.label}
                   onClick={() => scrollTo(item.href)}
-                  className={`px-3 py-2 rounded-lg text-sm font-medium transition-all ${
-                    activeSection === item.href
-                      ? scrolled
-                        ? 'text-emerald-700 bg-emerald-50 font-semibold'
-                        : 'text-emerald-300 bg-emerald-500/20 border border-emerald-500/30 font-semibold backdrop-blur-sm'
-                      : scrolled
-                        ? 'text-slate-600 hover:text-emerald-600 hover:bg-slate-50'
-                        : 'text-white/85 hover:text-white hover:bg-white/10'
-                  }`}
+                  className={`px-3 py-2 rounded-lg text-sm font-medium transition-all ${activeSection === item.href
+                    ? scrolled
+                      ? 'text-emerald-700 bg-emerald-50 font-semibold'
+                      : 'text-emerald-300 bg-emerald-500/20 border border-emerald-500/30 font-semibold backdrop-blur-sm'
+                    : scrolled
+                      ? 'text-slate-600 hover:text-emerald-600 hover:bg-slate-50'
+                      : 'text-white/85 hover:text-white hover:bg-white/10'
+                    }`}
                 >
                   {item.label}
                 </button>
@@ -238,7 +293,7 @@ export function LandingPage() {
                 </button>
               </div>
               <div className="flex flex-wrap items-center gap-6 text-sm text-white/60">
-                <div className="flex items-center gap-2"><Shield size={14} className="text-emerald-400 shrink-0" /> HIPAA Compliant</div>
+                <div className="flex items-center gap-2"><Shield size={14} className="text-emerald-400 shrink-0" /> ABDM Compliant</div>
                 <div className="flex items-center gap-2"><Lock size={14} className="text-emerald-400 shrink-0" /> Encrypted</div>
                 <div className="flex items-center gap-2"><Activity size={14} className="text-emerald-400 shrink-0" /> AI Powered</div>
               </div>
@@ -307,7 +362,7 @@ export function LandingPage() {
                     <span className="truncate">Multilingual AI (EN / HI / TE) & Voice Assistance</span>
                   </div>
                   <div className="flex items-center gap-3 shrink-0 text-white/50 text-[11px]">
-                    <span className="flex items-center gap-1"><ShieldCheck size={13} className="text-emerald-400" /> HIPAA Safe</span>
+                    <span className="flex items-center gap-1"><ShieldCheck size={13} className="text-emerald-400" /> ABDM Safe</span>
                     <span className="flex items-center gap-1"><Zap size={13} className="text-teal-400" /> Cloud Sync</span>
                   </div>
                 </div>
@@ -417,6 +472,49 @@ export function LandingPage() {
                 </div>
               </div>
             </FadeIn>
+          </div>
+        </div>
+      </section>
+
+      {/* ── DEMO & SETUP GUIDE ── */}
+      <section className="py-16 lg:py-24 bg-white border-t border-slate-100">
+        <div className="w-[90%] max-w-[1600px] mx-auto px-2 sm:px-4">
+          <FadeIn className="text-center max-w-3xl mx-auto mb-12">
+            <p className="text-sm font-semibold text-emerald-600 uppercase tracking-wider mb-2">Video Walkthroughs</p>
+            <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 mb-4">Quick Setup &amp; Demo Guides</h2>
+            <p className="text-lg text-slate-600">Step-by-step playlists to help clinics set up their account and guide patients through VIITSA.</p>
+          </FadeIn>
+
+          <div className="max-w-3xl mx-auto">
+            <div className="bg-slate-50 rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-sm">
+              <div className="flex items-center justify-between mb-3">
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">Patient Guide &amp; Demo</h3>
+                  <p className="text-xs text-slate-500">For patients booking &amp; using VIITSA</p>
+                </div>
+                <a
+                  href="https://youtube.com/playlist?list=PLI9Ty15C1rSI&si=DD8fOVppvJsM7DP1"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs font-semibold text-emerald-600 hover:underline shrink-0"
+                >
+                  Open in YouTube
+                </a>
+              </div>
+              <div
+                className="rounded-xl overflow-hidden bg-slate-900"
+                style={{ position: 'relative', width: '100%', paddingBottom: '56.25%', height: 0 }}
+              >
+                <iframe
+                  style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', border: 0 }}
+                  src="https://www.youtube.com/embed/videoseries?list=PLI9Ty15C1rSI&rel=0&modestbranding=1"
+                  title="VIITSA Patient Guide & Demo"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  allowFullScreen
+                />
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -650,27 +748,24 @@ export function LandingPage() {
               <button
                 type="button"
                 onClick={() => setBillingCycle('monthly')}
-                className={`px-5 py-2 text-sm font-semibold rounded-xl transition-all ${
-                  billingCycle === 'monthly'
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
+                className={`px-5 py-2 text-sm font-semibold rounded-xl transition-all ${billingCycle === 'monthly'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+                  }`}
               >
                 Monthly
               </button>
               <button
                 type="button"
                 onClick={() => setBillingCycle('annual')}
-                className={`px-5 py-2 text-sm font-semibold rounded-xl transition-all flex items-center gap-2 ${
-                  billingCycle === 'annual'
-                    ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
+                className={`px-5 py-2 text-sm font-semibold rounded-xl transition-all flex items-center gap-2 ${billingCycle === 'annual'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+                  }`}
               >
                 <span>Annual</span>
-                <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                  billingCycle === 'annual' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800'
-                }`}>
+                <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${billingCycle === 'annual' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800'
+                  }`}>
                   2 Months Free
                 </span>
               </button>
@@ -787,20 +882,18 @@ export function LandingPage() {
             ].map((plan, i) => (
               <FadeIn key={plan.name} delay={i * 100}>
                 <div
-                  className={`rounded-3xl p-7 h-full flex flex-col justify-between relative ${
-                    plan.highlight
-                      ? 'bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-xl shadow-emerald-600/20 ring-2 ring-emerald-500'
-                      : 'bg-white border border-slate-200/80 shadow-md hover:shadow-lg transition-all'
-                  }`}
+                  className={`rounded-3xl p-7 h-full flex flex-col justify-between relative ${plan.highlight
+                    ? 'bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-xl shadow-emerald-600/20 ring-2 ring-emerald-500'
+                    : 'bg-white border border-slate-200/80 shadow-md hover:shadow-lg transition-all'
+                    }`}
                 >
                   {plan.badge && (
                     <div className="absolute -top-3.5 left-1/2 -translate-x-1/2">
                       <span
-                        className={`text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full shadow-sm ${
-                          plan.highlight
-                            ? 'bg-amber-400 text-amber-950 font-extrabold'
-                            : 'bg-emerald-100 text-emerald-800'
-                        }`}
+                        className={`text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full shadow-sm ${plan.highlight
+                          ? 'bg-amber-400 text-amber-950 font-extrabold'
+                          : 'bg-emerald-100 text-emerald-800'
+                          }`}
                       >
                         {plan.badge}
                       </span>
@@ -810,25 +903,22 @@ export function LandingPage() {
                   <div>
                     <div className="mb-5">
                       <p
-                        className={`text-sm font-bold uppercase tracking-wider mb-1 ${
-                          plan.highlight ? 'text-emerald-100' : 'text-emerald-600'
-                        }`}
+                        className={`text-sm font-bold uppercase tracking-wider mb-1 ${plan.highlight ? 'text-emerald-100' : 'text-emerald-600'
+                          }`}
                       >
                         {plan.name}
                       </p>
                       <div className="flex items-baseline gap-1">
                         <span
-                          className={`text-3xl font-extrabold tracking-tight ${
-                            plan.highlight ? 'text-white' : 'text-slate-900'
-                          }`}
+                          className={`text-3xl font-extrabold tracking-tight ${plan.highlight ? 'text-white' : 'text-slate-900'
+                            }`}
                         >
                           {plan.price}
                         </span>
                         {plan.period && (
                           <span
-                            className={`text-xs font-medium ${
-                              plan.highlight ? 'text-emerald-100' : 'text-slate-400'
-                            }`}
+                            className={`text-xs font-medium ${plan.highlight ? 'text-emerald-100' : 'text-slate-400'
+                              }`}
                           >
                             /{plan.period}
                           </span>
@@ -836,9 +926,8 @@ export function LandingPage() {
                       </div>
 
                       <div className="mt-2 flex items-center gap-1.5 flex-wrap">
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                          plan.highlight ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800'
-                        }`}>
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${plan.highlight ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800'
+                          }`}>
                           ✓ {plan.trialBadge}
                         </span>
                         <span className={`text-[10px] ${plan.highlight ? 'text-emerald-100' : 'text-slate-500'}`}>
@@ -847,9 +936,8 @@ export function LandingPage() {
                       </div>
 
                       <p
-                        className={`text-xs mt-3 leading-relaxed ${
-                          plan.highlight ? 'text-emerald-50' : 'text-slate-500'
-                        }`}
+                        className={`text-xs mt-3 leading-relaxed ${plan.highlight ? 'text-emerald-50' : 'text-slate-500'
+                          }`}
                       >
                         {plan.desc}
                       </p>
@@ -861,9 +949,8 @@ export function LandingPage() {
                       {plan.features.map((f) => (
                         <li
                           key={f}
-                          className={`flex items-center gap-2 text-xs leading-normal ${
-                            plan.highlight ? 'text-emerald-50' : 'text-slate-600'
-                          }`}
+                          className={`flex items-center gap-2 text-xs leading-normal ${plan.highlight ? 'text-emerald-50' : 'text-slate-600'
+                            }`}
                         >
                           <Check
                             size={14}
@@ -880,11 +967,10 @@ export function LandingPage() {
                       onClick={() => {
                         goTo(plan.action);
                       }}
-                      className={`w-full py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-all text-center ${
-                        plan.highlight
-                          ? 'bg-white text-emerald-700 hover:bg-emerald-50 shadow-md'
-                          : 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white shadow-md hover:shadow-lg'
-                      }`}
+                      className={`w-full py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-all text-center ${plan.highlight
+                        ? 'bg-white text-emerald-700 hover:bg-emerald-50 shadow-md'
+                        : 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white shadow-md hover:shadow-lg'
+                        }`}
                     >
                       {plan.cta}
                     </button>
@@ -895,9 +981,8 @@ export function LandingPage() {
                           href={plan.directLink}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className={`text-[11px] font-semibold hover:underline inline-flex items-center gap-1 ${
-                            plan.highlight ? 'text-emerald-100 hover:text-white' : 'text-emerald-600 hover:text-emerald-700'
-                          }`}
+                          className={`text-[11px] font-semibold hover:underline inline-flex items-center gap-1 ${plan.highlight ? 'text-emerald-100 hover:text-white' : 'text-emerald-600 hover:text-emerald-700'
+                            }`}
                         >
                           Or pay directly ({plan.directPrice}) →
                         </a>
@@ -961,8 +1046,9 @@ export function LandingPage() {
                 ))}
                 <div className="pt-4 flex items-center gap-3">
                   {[
-                    { icon: Linkedin, href: 'https://linkedin.com/company/viitsa', label: 'LinkedIn' },
-                    { icon: Instagram, href: 'https://instagram.com/viitsa', label: 'Instagram' },
+                    { icon: Instagram, href: 'https://www.instagram.com/viitsa_health_care/', label: 'Instagram' },
+                    { icon: Youtube, href: 'https://www.youtube.com/@VIITSAHEALTH_CARE', label: 'YouTube' },
+                    { icon: Facebook, href: 'https://www.facebook.com/profile.php?id=61595888810304', label: 'Facebook' },
                     { icon: Mail, href: 'mailto:support@viitsa.com', label: 'Email' },
                   ].map(s => (
                     <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer"
@@ -976,33 +1062,100 @@ export function LandingPage() {
             <FadeIn delay={150}>
               <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-xl border border-slate-100">
                 <h3 className="text-lg font-bold text-slate-900 mb-5">Send a Message</h3>
-                <form className="space-y-4" onSubmit={e => e.preventDefault()}>
-                  <div className="grid sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-600 mb-1.5">First Name</label>
-                      <input type="text" className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" />
+                {contactSent ? (
+                  <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-5 text-center space-y-2">
+                    <CheckCircle className="mx-auto text-emerald-600" size={28} />
+                    <p className="text-sm font-bold text-emerald-900">Message sent!</p>
+                    <p className="text-xs text-emerald-700">Thank you for reaching out. Our team will get back to you shortly.</p>
+                    <button
+                      type="button"
+                      onClick={() => setContactSent(false)}
+                      className="mt-2 text-xs font-semibold text-emerald-700 underline"
+                    >
+                      Send another message
+                    </button>
+                  </div>
+                ) : (
+                  <form className="space-y-4" onSubmit={handleContactSubmit}>
+                    <div className="grid sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1.5">First Name *</label>
+                        <input
+                          type="text"
+                          required
+                          value={contactForm.firstName}
+                          onChange={e => setContactForm(f => ({ ...f, firstName: e.target.value }))}
+                          className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1.5">Last Name</label>
+                        <input
+                          type="text"
+                          value={contactForm.lastName}
+                          onChange={e => setContactForm(f => ({ ...f, lastName: e.target.value }))}
+                          className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                        />
+                      </div>
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-600 mb-1.5">Last Name</label>
-                      <input type="text" className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" />
+                      <label className="block text-xs font-semibold text-slate-600 mb-1.5">Email *</label>
+                      <input
+                        type="email"
+                        required
+                        value={contactForm.email}
+                        onChange={e => setContactForm(f => ({ ...f, email: e.target.value }))}
+                        className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                      />
                     </div>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1.5">Email</label>
-                    <input type="email" className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1.5">Clinic Name</label>
-                    <input type="text" className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1.5">Message</label>
-                    <textarea rows={4} className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 resize-none" />
-                  </div>
-                  <button type="submit" className="w-full flex items-center justify-center gap-2 py-3.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-semibold rounded-xl hover:shadow-lg hover:-translate-y-0.5 transition-all">
-                    Send Message <ArrowRight size={16} />
-                  </button>
-                </form>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1.5">Phone Number *</label>
+                      <input
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={10}
+                        required
+                        placeholder="10-digit mobile number"
+                        value={contactForm.phone}
+                        onChange={e => {
+                          const val = e.target.value.replace(/\D/g, '').slice(0, 10);
+                          setContactForm(f => ({ ...f, phone: val }));
+                        }}
+                        className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                      />
+                      {contactForm.phone.length > 0 && contactForm.phone.length < 10 && (
+                        <p className="text-[11px] text-amber-600 font-medium mt-1">Enter a valid 10-digit mobile number.</p>
+                      )}
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1.5">Clinic Name</label>
+                      <input
+                        type="text"
+                        value={contactForm.clinicName}
+                        onChange={e => setContactForm(f => ({ ...f, clinicName: e.target.value }))}
+                        className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1.5">Message *</label>
+                      <textarea
+                        rows={4}
+                        required
+                        value={contactForm.message}
+                        onChange={e => setContactForm(f => ({ ...f, message: e.target.value }))}
+                        className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 resize-none"
+                      />
+                    </div>
+                    {contactError && <p className="text-xs text-red-600 font-medium">{contactError}</p>}
+                    <button
+                      type="submit"
+                      disabled={contactSending}
+                      className="w-full flex items-center justify-center gap-2 py-3.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-semibold rounded-xl hover:shadow-lg hover:-translate-y-0.5 transition-all disabled:opacity-60"
+                    >
+                      {contactSending ? 'Sending...' : 'Send Message'} <ArrowRight size={16} />
+                    </button>
+                  </form>
+                )}
               </div>
             </FadeIn>
           </div>
@@ -1021,11 +1174,14 @@ export function LandingPage() {
                 The AI Operating System for Modern Clinics. Transforming healthcare delivery across India.
               </p>
               <div className="flex items-center gap-3 mb-4">
-                <a href="https://linkedin.com/company/viitsa" target="_blank" rel="noopener noreferrer" className="h-9 w-9 rounded-xl bg-slate-800 flex items-center justify-center text-slate-400 hover:bg-emerald-600 hover:text-white transition-all">
-                  <Linkedin size={16} />
-                </a>
-                <a href="https://instagram.com/viitsa" target="_blank" rel="noopener noreferrer" className="h-9 w-9 rounded-xl bg-slate-800 flex items-center justify-center text-slate-400 hover:bg-emerald-600 hover:text-white transition-all">
+                <a href="https://www.instagram.com/viitsa_health_care/" target="_blank" rel="noopener noreferrer" className="h-9 w-9 rounded-xl bg-slate-800 flex items-center justify-center text-slate-400 hover:bg-emerald-600 hover:text-white transition-all">
                   <Instagram size={16} />
+                </a>
+                <a href="https://www.youtube.com/@VIITSAHEALTH_CARE" target="_blank" rel="noopener noreferrer" className="h-9 w-9 rounded-xl bg-slate-800 flex items-center justify-center text-slate-400 hover:bg-emerald-600 hover:text-white transition-all">
+                  <Youtube size={16} />
+                </a>
+                <a href="https://www.facebook.com/profile.php?id=61595888810304" target="_blank" rel="noopener noreferrer" className="h-9 w-9 rounded-xl bg-slate-800 flex items-center justify-center text-slate-400 hover:bg-emerald-600 hover:text-white transition-all">
+                  <Facebook size={16} />
                 </a>
                 <a href="mailto:support@viitsa.com" className="h-9 w-9 rounded-xl bg-slate-800 flex items-center justify-center text-slate-400 hover:bg-emerald-600 hover:text-white transition-all">
                   <Mail size={16} />
@@ -1073,7 +1229,7 @@ export function LandingPage() {
                 <li><button onClick={() => goTo('/privacy')} className="text-slate-400 hover:text-emerald-400 transition-colors">Privacy Policy</button></li>
                 <li><button onClick={() => goTo('/terms')} className="text-slate-400 hover:text-emerald-400 transition-colors">Terms of Service</button></li>
                 <li><button onClick={() => goTo('/refund')} className="text-slate-400 hover:text-emerald-400 transition-colors">Refund Policy</button></li>
-                <li><button onClick={() => goTo('/hipaa')} className="text-slate-400 hover:text-emerald-400 transition-colors">HIPAA Compliance</button></li>
+                <li><button onClick={() => goTo('/hipaa')} className="text-slate-400 hover:text-emerald-400 transition-colors">ABDM Compliance</button></li>
               </ul>
             </div>
           </div>

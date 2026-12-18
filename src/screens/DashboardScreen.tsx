@@ -525,6 +525,38 @@ export function DashboardScreen() {
           </div>
         </div>
       )}
+      {/* Clinic Setup & Demo Guide */}
+      <div className="card p-4 sm:p-5">
+        <div className="flex items-center justify-between mb-3">
+          <div>
+            <h2 className="text-sm font-bold text-ink">Clinic Setup &amp; Demo Guide</h2>
+            <p className="text-xs text-ink-muted">Step-by-step videos to set up and manage your clinic account</p>
+          </div>
+          <a
+            href="https://youtube.com/playlist?list=PLI9fwrNU4s9A&si=g1syYfNNElL1wybG"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-xs font-semibold text-primary hover:underline shrink-0"
+          >
+            Open in YouTube
+          </a>
+        </div>
+        <div className="w-full max-w-2xl mx-auto">
+          <div
+            className="rounded-xl overflow-hidden bg-slate-900"
+            style={{ position: 'relative', width: '100%', paddingBottom: '56.25%', height: 0 }}
+          >
+            <iframe
+              style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', border: 0 }}
+              src="https://www.youtube.com/embed/videoseries?list=PLI9fwrNU4s9A&rel=0&modestbranding=1"
+              title="VIITSA Clinic Setup & Demo Guide"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              referrerPolicy="strict-origin-when-cross-origin"
+              allowFullScreen
+            />
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

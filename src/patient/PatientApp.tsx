@@ -13,6 +13,7 @@ import { PatientRecords } from './PatientRecords';
 import { PatientPayments } from './PatientPayments';
 import { PatientProfile } from './PatientProfile';
 import { FamilyVault } from './FamilyVault';
+import { PatientRelatives } from './PatientRelatives';
 import { HealthTimeline } from './HealthTimeline';
 import { PatientDoctorSearch } from './PatientDoctorSearch';
 import { PatientBottomNav, type PatientTab } from './PatientBottomNav';
@@ -209,6 +210,11 @@ function PatientInner() {
         <Route path="family" element={
           <SectionErrorBoundary sectionName="Family Vault" fallbackUrl="/patient/dashboard">
             <FamilyVault patientId={patientId} onTab={(t) => navigate(`/patient/${t === 'home' ? 'dashboard' : t}`)} />
+          </SectionErrorBoundary>
+        } />
+        <Route path="relatives" element={
+          <SectionErrorBoundary sectionName="Relatives & Family Care" fallbackUrl="/patient/dashboard">
+            <PatientRelatives patientId={patientId} onTab={(t) => navigate(`/patient/${t === 'home' ? 'dashboard' : t}`)} />
           </SectionErrorBoundary>
         } />
         <Route path="timeline" element={

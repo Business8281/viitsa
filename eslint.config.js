@@ -9,6 +9,8 @@ export default tseslint.config(
     ignores: [
       'dist/**',
       'viitsa-next/**',
+      'antigravity-skills/**',
+      '**/._*',
       'scratch/**',
       'functions/lib/**',
       'scripts/**',

@@ -3,8 +3,9 @@ import { Modal } from './Modal';
 import { PatientFullDetails } from './PatientFullDetails';
 import { formatDate, calculateAge } from '../lib/format';
 import { db } from '../lib/firebase';
-import { collection, onSnapshot } from 'firebase/firestore';
+import { collection, doc, getDocs, limit, onSnapshot, query, where } from 'firebase/firestore';
 import { FileText, Phone, Mail, MapPin, Droplet, User, ShieldAlert, AlertTriangle } from 'lucide-react';
+import { useClinicData } from '../lib/useClinicData';
 import type { Patient } from '../lib/types';
 
 interface PatientDetailModalProps {
@@ -16,20 +17,61 @@ interface PatientDetailModalProps {
 
 export function PatientDetailModal({ patient, patientId, open, onClose }: PatientDetailModalProps) {
   const [hydrated, setHydrated] = useState<any>(patient || null);
+  const [primaryLookup, setPrimaryLookup] = useState<{ name: string; address: string } | null>(null);
+  const { patients: clinicPatients } = useClinicData();
 
+  const isSubPatient = Boolean((patient as any)?.is_relative);
   const resolvedPatientId = patient?.patient_id || patient?.id || patientId || '';
   const searchPhone = (patient?.phone || '').replace(/\D/g, '') || null;
   const searchEmail = (patient?.email || '').toLowerCase().trim() || null;
 
-  // Sync initial patient prop
   useEffect(() => {
-    if (patient) {
-      setHydrated(patient);
+    if (!isSubPatient) {
+      setPrimaryLookup(null);
+      return;
     }
+    const digits = (patient?.parent_phone || patient?.phone || '').replace(/\D/g, '').slice(-10);
+    if (!digits) return;
+    let active = true;
+    const candidates = [digits, `+91${digits}`, `91${digits}`];
+    Promise.all([
+      getDocs(query(collection(db, 'patients'), where('phone', 'in', candidates), limit(10))),
+      getDocs(query(collection(db, 'patient_accounts'), where('phone', 'in', candidates), limit(5))),
+    ])
+      .then(([pSnap, paSnap]) => {
+        if (!active) return;
+        const merged: any = Object.assign({}, ...pSnap.docs.map(d => d.data()), ...paSnap.docs.map(d => d.data()));
+        setPrimaryLookup({
+          name: merged.name || merged.full_name || '',
+          address: merged.address || '',
+        });
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [isSubPatient, patient?.parent_phone, patient?.phone]);
+
+  // Sync initial patient prop (always reset when switching patients)
+  useEffect(() => {
+    setHydrated(patient || null);
   }, [patient]);
 
-  // Live real-time hydration from patient_accounts and users
+  // Live real-time hydration: sub_patients doc for relatives, patient_accounts for primary patients
   useEffect(() => {
+    if (isSubPatient) {
+      if (!resolvedPatientId) return;
+      const unsubSub = onSnapshot(doc(db, 'sub_patients', resolvedPatientId), (snap) => {
+        if (snap.exists()) {
+          setHydrated((prev: any) => ({
+            ...(prev || {}),
+            ...snap.data(),
+            id: snap.id,
+            patient_id: snap.id,
+            is_relative: true,
+          }));
+        }
+      });
+      return () => unsubSub();
+    }
     if (!resolvedPatientId && !searchPhone) return;
 
     let mounted = true;
@@ -78,44 +120,65 @@ export function PatientDetailModal({ patient, patientId, open, onClose }: Patien
       mounted = false;
       unsub();
     };
-  }, [resolvedPatientId, searchPhone, searchEmail]);
+  }, [isSubPatient, resolvedPatientId, searchPhone, searchEmail]);
 
   if (!patient && !open && !patientId) return null;
 
   const current = hydrated || patient || {};
   const isModalOpen = open !== undefined ? open : !!patient;
 
-  const displayCode = current.display_id || current.patient_code || (current.patient_id ? current.patient_id.slice(0, 10).toUpperCase() : 'PAT');
+  const subPrefix = isSubPatient ? 'SUB-' : 'PAT-';
+  const displayCode = current.display_id || current.patient_code || (current.patient_id ? `${subPrefix}${current.patient_id.slice(0, 6).toUpperCase()}` : 'PAT');
   const bloodGroupText = current.blood_group ? `Blood Group: ${current.blood_group}` : 'Unknown blood group';
 
   const currentAge = current.age ?? calculateAge(current.dob);
+
+  const primaryPhone = (current.parent_phone || current.phone || '').trim();
+  const cleanPrimaryPhone = primaryPhone.replace(/\D/g, '').slice(-10);
+  const matchedPrimary = isSubPatient
+    ? clinicPatients.find(
+        (p) =>
+          (current.parent_patient_id && p.patient_id === current.parent_patient_id) ||
+          (cleanPrimaryPhone && (p.phone || '').replace(/\D/g, '').slice(-10) === cleanPrimaryPhone)
+      )
+    : null;
+  const primaryName = current.parent_name || matchedPrimary?.name || primaryLookup?.name || '';
+  const resolvedAddress = isSubPatient
+    ? (matchedPrimary?.address || primaryLookup?.address || current.address || 'Not provided')
+    : (current.address || 'Not provided');
 
   return (
     <Modal
       open={isModalOpen}
       onClose={onClose}
       title={`${current.name || 'Patient Details'}${current.status === 'left' ? ' (Left Clinic)' : ''}`}
-      subtitle={`${currentAge !== null ? `${currentAge} yrs` : '—'}${current.dob ? ` · DOB: ${formatDate(current.dob)}` : ''} · ${current.gender ?? '—'} · ${bloodGroupText} · ID: ${displayCode}`}
+      subtitle={`${isSubPatient && current.relationship ? `${String(current.relationship).charAt(0).toUpperCase() + String(current.relationship).slice(1)} · ` : ''}${currentAge !== null ? `${currentAge} yrs` : '—'}${current.dob ? ` · DOB: ${formatDate(current.dob)}` : ''} · ${current.gender ?? '—'} · ${bloodGroupText} · ID: ${displayCode}`}
       size="xl"
     >
       <div className="space-y-4">
         {/* Top Demographics Bar */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-          <Detail label="Age" value={currentAge !== null ? `${currentAge} yrs` : '—'} />
-          <Detail label="Date of Birth" value={current.dob ? formatDate(current.dob) : 'Not set'} />
-          <Detail label="Gender" value={current.gender ?? '—'} />
-          <Detail label="Phone" value={current.phone ?? '—'} isPhone />
-          <Detail label="Email" value={current.email ?? '—'} isEmail />
+          {currentAge !== null && <Detail label="Age" value={`${currentAge} yrs`} />}
+          {current.dob && <Detail label="Date of Birth" value={formatDate(current.dob)} />}
+          {current.gender && <Detail label="Gender" value={current.gender} />}
+          {current.phone && <Detail label="Phone" value={current.phone} isPhone />}
+          {isSubPatient ? (
+            primaryName ? <Detail label="Primary Patient" value={primaryName} /> : null
+          ) : (
+            current.email ? <Detail label="Email" value={current.email} isEmail /> : null
+          )}
           <Detail label="Patient ID" value={displayCode} />
         </div>
 
         {/* Address Card */}
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm">
-          <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1">
-            <MapPin size={12} className="text-primary" /> Residential Address
-          </p>
-          <p className="text-sm font-semibold text-slate-800">{current.address || 'Not provided'}</p>
-        </div>
+        {resolvedAddress && resolvedAddress !== 'Not provided' && (
+          <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm">
+            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1">
+              <MapPin size={12} className="text-primary" /> Residential Address
+            </p>
+            <p className="text-sm font-semibold text-slate-800">{resolvedAddress}</p>
+          </div>
+        )}
 
         {/* Medical Alerts (Allergies & Chronic) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -143,10 +206,16 @@ export function PatientDetailModal({ patient, patientId, open, onClose }: Patien
         </div>
 
         {/* Emergency Contact */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Detail label="Emergency contact" value={current.emergency_contact_name ?? '—'} />
-          <Detail label="Emergency phone" value={current.emergency_contact_phone ?? '—'} isPhone />
-        </div>
+        {(current.emergency_contact_name || current.emergency_contact_phone) && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {current.emergency_contact_name && (
+              <Detail label="Emergency contact" value={current.emergency_contact_name} />
+            )}
+            {current.emergency_contact_phone && (
+              <Detail label="Emergency phone" value={current.emergency_contact_phone} isPhone />
+            )}
+          </div>
+        )}
 
         {/* Data Security Banner */}
         <div className="flex items-center gap-2 text-xs text-slate-500 rounded-xl bg-primary-50/50 border border-primary/10 p-3">

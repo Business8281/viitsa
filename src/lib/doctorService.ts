@@ -25,7 +25,13 @@ export async function fetchClinicDoctors(clinicId: string, clinicData?: Clinic |
     const uSnap = await getDocs(qUsers);
     uSnap.docs.forEach((d) => {
       const data = d.data();
-      doctorMap.set(d.id, { ...data, user_id: d.id, id: d.id } as Doctor);
+      const r = (data.role || '').toLowerCase();
+      const ut = (data.user_type || '').toLowerCase();
+      const isDocRole = r === 'clinic_doctor' || r === 'doctor' || ut === 'clinic_doctor' || ut === 'doctor';
+      const isAdminDoctor = (r === 'clinic_admin' || ut === 'clinic_admin') && (data.is_doctor === true || Boolean(data.registration_number));
+      if (isDocRole || isAdminDoctor) {
+        doctorMap.set(d.id, { ...data, user_id: d.id, id: d.id } as Doctor);
+      }
     });
 
     // 3. If clinic has an owner_user_id, check that user too
@@ -160,7 +166,13 @@ export async function fetchClinicDoctors(clinicId: string, clinicData?: Clinic |
       } as Doctor];
     }
 
-    return finalDocs;
+    return finalDocs.filter(d => {
+      const r = (d.role || '').toLowerCase();
+      const ut = ((d as any).user_type || '').toLowerCase();
+      const isDocRole = r === 'clinic_doctor' || r === 'doctor' || ut === 'clinic_doctor' || ut === 'doctor';
+      const isAdminDoctor = (r === 'clinic_admin' || ut === 'clinic_admin') && ((d as any).is_doctor === true || Boolean(d.registration_number));
+      return isDocRole || isAdminDoctor;
+    });
   } catch (err) {
     console.warn('[doctorService] fetchClinicDoctors error:', err);
     return [];

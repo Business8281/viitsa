@@ -19,12 +19,12 @@ export interface NavItem {
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['clinic_admin', 'clinic_doctor', 'clinic_staff'] },
-  { key: 'patients', label: 'Patients', icon: Users, roles: ['clinic_admin', 'clinic_doctor', 'clinic_staff'] },
-  { key: 'appointments', label: 'Appointments', icon: Calendar, roles: ['clinic_admin', 'clinic_doctor', 'clinic_staff'] },
-  { key: 'billing', label: 'Billing', icon: Receipt, roles: ['clinic_admin', 'clinic_staff', 'clinic_doctor'] },
-  { key: 'inventory', label: 'Inventory', icon: Pill, roles: ['clinic_admin', 'clinic_staff'] },
-  { key: 'ai-navigator', label: 'AI Navigator', icon: BrainCircuit, roles: ['clinic_admin', 'clinic_doctor'] },
+  { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['clinic_admin', 'clinic_doctor', 'doctor', 'clinic_staff', 'staff'] },
+  { key: 'patients', label: 'Patients', icon: Users, roles: ['clinic_admin', 'clinic_doctor', 'doctor', 'clinic_staff', 'staff'] },
+  { key: 'appointments', label: 'Appointments', icon: Calendar, roles: ['clinic_admin', 'clinic_doctor', 'doctor', 'clinic_staff', 'staff'] },
+  { key: 'billing', label: 'Billing', icon: Receipt, roles: ['clinic_admin', 'clinic_staff', 'staff', 'clinic_doctor', 'doctor'] },
+  { key: 'inventory', label: 'Inventory', icon: Pill, roles: ['clinic_admin', 'clinic_staff', 'staff'] },
+  { key: 'ai-navigator', label: 'AI Navigator', icon: BrainCircuit, roles: ['clinic_admin', 'clinic_doctor', 'doctor'] },
   { key: 'analytics', label: 'Analytics', icon: BarChart3, roles: ['clinic_admin'] },
   { key: 'settings', label: 'Settings', icon: Settings, roles: ['clinic_admin'] },
 ];

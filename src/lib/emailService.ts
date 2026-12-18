@@ -199,7 +199,7 @@ export function buildSubscriptionActivatedHtml(data?: SubscriptionActivatedEmail
     },
     {
       category: 'Cloud EHR & Storage',
-      description: 'HIPAA-Ready Encrypted Patient Health Records Storage',
+      description: 'ABDM-Ready Encrypted Patient Health Records Storage',
       quantity: 1,
       unitPrice: 'Included',
       amount: '₹0.00',
@@ -1377,7 +1377,7 @@ export function buildSubscriptionPlanChangeScheduledHtml(data?: SubscriptionPlan
                     <div style="font-weight: 700; color: #334155; font-size: 11px;">${clinicName}</div>
                     <div style="font-size: 9px; color: #94a3b8; margin-top: 2px;">Authorised Healthcare Facility — VIITSA Digital Health Network</div>
                     <div style="font-size: 9px; color: #059669; font-weight: 700; margin-top: 4px;">
-                      🔒 Automated Subscription Lifecycle Engine — ISO 27001 &amp; HIPAA Ready
+                      🔒 Automated Subscription Lifecycle Engine — ISO 27001 &amp; ABDM Ready
                     </div>
                   </td>
                   <td valign="bottom" align="right">
@@ -1623,7 +1623,7 @@ export function buildPasswordResetHtml(data?: {
                 <tr>
                   <td valign="bottom" align="left">
                     <div style="font-weight: 700; color: #334155; font-size: 11px;">VIITSA Identity &amp; Access Governance</div>
-                    <div style="font-size: 9px; color: #94a3b8; margin-top: 2px;">HIPAA &amp; ISO 27001 Certified Authentication Infrastructure</div>
+                    <div style="font-size: 9px; color: #94a3b8; margin-top: 2px;">ABDM &amp; ISO 27001 Certified Authentication Infrastructure</div>
                     <div style="font-size: 9px; color: #059669; font-weight: 700; margin-top: 4px;">
                       🔒 Zero-Knowledge Cryptographic Token Verification
                     </div>
@@ -1845,7 +1845,7 @@ export function buildVerificationHtml(data?: {
                 <tr>
                   <td valign="bottom" align="left">
                     <div style="font-weight: 700; color: #334155; font-size: 11px;">VIITSA Identity &amp; Access Governance</div>
-                    <div style="font-size: 9px; color: #94a3b8; margin-top: 2px;">HIPAA &amp; ISO 27001 Certified Authentication Infrastructure</div>
+                    <div style="font-size: 9px; color: #94a3b8; margin-top: 2px;">ABDM &amp; ISO 27001 Certified Authentication Infrastructure</div>
                     <div style="font-size: 9px; color: #059669; font-weight: 700; margin-top: 4px;">
                       🔒 Authenticated Registration Token Verification
                     </div>
@@ -2064,7 +2064,7 @@ export function buildClinicPendingHtml(data?: {
                 </tr>
                 <tr>
                   <td style="padding: 10px 8px; text-align: center; color: #94a3b8; font-family: monospace;">4</td>
-                  <td style="padding: 10px 12px; font-weight: 700; color: #0f172a;">Data Security &amp; HIPAA Readiness</td>
+                  <td style="padding: 10px 12px; font-weight: 700; color: #0f172a;">Data Security &amp; ABDM Readiness</td>
                   <td style="padding: 10px 12px; color: #334155;">Encrypted patient records tenancy &amp; isolation setup</td>
                   <td style="padding: 10px 12px; text-align: right; font-weight: 700; color: #059669;">Ready ✓</td>
                 </tr>
@@ -2326,7 +2326,7 @@ export function buildClinicApprovedHtml(data?: {
                     <div style="font-weight: 700; color: #334155; font-size: 11px;">${clinicName}</div>
                     <div style="font-size: 9px; color: #94a3b8; margin-top: 2px;">Accredited Healthcare Facility — VIITSA Healthcare Network</div>
                     <div style="font-size: 9px; color: #059669; font-weight: 700; margin-top: 4px;">
-                      🔒 Clinical Tenancy &amp; HIPAA Shield Activated
+                      🔒 Clinical Tenancy &amp; ABDM Shield Activated
                     </div>
                   </td>
                   <td valign="bottom" align="right">

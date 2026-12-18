@@ -40,8 +40,9 @@ export function PatientPayments({ patientId, onTab }: Props) {
   const [markingPaid, setMarkingPaid] = useState(false);
   const [copiedUpi, setCopiedUpi] = useState(false);
 
-  // 1. Resolve all linked patient IDs
+  // 1. Resolve all linked patient IDs (and sub-patients to exclude)
   const [linkedPatientIds, setLinkedPatientIds] = useState<string[]>([]);
+  const [subPatientIdList, setSubPatientIdList] = useState<string[]>([]);
 
   useEffect(() => {
     const rawPhone = account?.phone || user?.phone || '';
@@ -56,15 +57,29 @@ export function PatientPayments({ patientId, onTab }: Props) {
 
     if (cleanPhone) {
       const qPat = query(collection(db, 'patients'), where('phone', '==', cleanPhone));
-      getDocs(qPat)
-        .then((snap) => {
-          snap.forEach((d) => ids.add(d.id));
-          setLinkedPatientIds(Array.from(ids));
-        })
-        .catch(() => {
-          setLinkedPatientIds(Array.from(ids));
+      const qSub = query(
+        collection(db, 'sub_patients'),
+        where('parent_phone', 'in', [cleanPhone, `+91${cleanPhone}`, `91${cleanPhone}`])
+      );
+      Promise.all([
+        getDocs(qPat).catch(() => ({ docs: [] } as any)),
+        getDocs(qSub).catch(() => ({ docs: [] } as any)),
+      ]).then(([patSnap, subSnap]) => {
+        const subSet = new Set<string>();
+        subSnap.docs.forEach((d: any) => {
+          subSet.add(d.id);
+          const sData = d.data();
+          if (sData.patient_id) subSet.add(sData.patient_id);
+          if (sData.id) subSet.add(sData.id);
         });
+        patSnap.docs.forEach((d: any) => {
+          if (!subSet.has(d.id)) ids.add(d.id);
+        });
+        setSubPatientIdList(Array.from(subSet));
+        setLinkedPatientIds(Array.from(ids));
+      });
     } else {
+      setSubPatientIdList([]);
       setLinkedPatientIds(Array.from(ids));
     }
   }, [patientId, account, user]);
@@ -76,6 +91,7 @@ export function PatientPayments({ patientId, onTab }: Props) {
       return;
     }
 
+    const subSet = new Set(subPatientIdList);
     const cleanPhone = (account?.phone || user?.phone || '').replace(/\D/g, '').slice(-10);
     const rawInvoices = new Map<string, any>();
     const rawBilling = new Map<string, any>();
@@ -83,6 +99,9 @@ export function PatientPayments({ patientId, onTab }: Props) {
 
     const matchesThisPatient = (data: any, docId: string) => {
       if (!data) return false;
+      if (data.is_sub_patient === true || (data.patient_id && subSet.has(data.patient_id))) {
+        return false;
+      }
       if (linkedPatientIds.includes(data.patient_id) || linkedPatientIds.includes(data.account_id)) return true;
       if (docId && linkedPatientIds.includes(docId)) return true;
       if (cleanPhone) {

@@ -17,12 +17,6 @@ L.Icon.Default.mergeOptions({
   shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
 });
 
-const SPECIALTIES = [
-  'General Medicine', 'Cardiology', 'Orthopaedics', 'Dermatology',
-  'Gynaecology', 'Paediatrics', 'ENT', 'Ophthalmology',
-  'Neurology', 'Dentistry', 'Diabetology', 'Psychiatry',
-];
-
 interface DoctorWithClinic extends User {
   clinic?: Clinic;
   lat?: number;
@@ -44,32 +38,44 @@ export function PatientDoctorSearch({ onTab, onSelectDoctor }: Props) {
 
   useEffect(() => {
     const fetchData = async () => {
-      const q = query(collection(db, 'users'), where('role', '==', 'clinic_doctor'), where('active', '==', true));
-      const [usersSnap, clinicsSnap] = await Promise.all([
-        getDocs(q),
-        getDocs(collection(db, 'clinics'))
-      ]);
+      try {
+        const [usersSnap, clinicsSnap] = await Promise.all([
+          getDocs(collection(db, 'users')),
+          getDocs(collection(db, 'clinics'))
+        ]);
 
-      const clinicsMap = new Map(clinicsSnap.docs.map(d => [d.id, d.data() as Clinic]));
-      
-      const docs = usersSnap.docs.map((d, i) => {
-        const u = d.data() as User;
-        const c = u.clinic_id ? clinicsMap.get(u.clinic_id) : undefined;
-        // Generate pseudo-coordinates around a center (India/Delhi) if clinic has none, just for demo
-        const baseLat = 28.6139;
-        const baseLng = 77.2090;
-        return {
-          ...u,
-          user_id: d.id,
-          clinic: c,
-          lat: baseLat + (Math.random() - 0.5) * 0.1, // mock spread
-          lng: baseLng + (Math.random() - 0.5) * 0.1, // mock spread
-        } as DoctorWithClinic;
-      });
+        const clinicsMap = new Map(clinicsSnap.docs.map(d => [d.id, d.data() as Clinic]));
+        
+        const isDoctor = (u: User) => {
+          const r = (u.role || '').toLowerCase();
+          const ut = ((u as any).user_type || '').toLowerCase();
+          return r === 'clinic_doctor' || r === 'doctor' || ut === 'clinic_doctor' || ut === 'doctor';
+        };
 
-      setDoctors(docs);
-      setFiltered(docs);
-      setLoading(false);
+        const docs = usersSnap.docs
+          .map(d => {
+            const u = d.data() as User;
+            const c = u.clinic_id ? clinicsMap.get(u.clinic_id) : undefined;
+            // Generate pseudo-coordinates around a center (India/Delhi) if clinic has none, just for demo
+            const baseLat = 28.6139;
+            const baseLng = 77.2090;
+            return {
+              ...u,
+              user_id: d.id,
+              clinic: c,
+              lat: baseLat + (Math.random() - 0.5) * 0.1, // mock spread
+              lng: baseLng + (Math.random() - 0.5) * 0.1, // mock spread
+            } as DoctorWithClinic;
+          })
+          .filter(d => isDoctor(d));
+
+        setDoctors(docs);
+        setFiltered(docs);
+      } catch (err) {
+        console.error('Failed to fetch doctors:', err);
+      } finally {
+        setLoading(false);
+      }
     };
     fetchData();
   }, []);
@@ -92,6 +98,17 @@ export function PatientDoctorSearch({ onTab, onSelectDoctor }: Props) {
     }
     setFiltered(results);
   }, [doctors, search, selectedSpec]);
+
+  const specialties = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const d of doctors) {
+      const spec = d.specialisation?.trim();
+      if (spec && !seen.has(spec.toLowerCase())) {
+        seen.set(spec.toLowerCase(), spec);
+      }
+    }
+    return Array.from(seen.values()).sort((a, b) => a.localeCompare(b));
+  }, [doctors]);
 
   const defaultCenter: [number, number] = [28.6139, 77.2090]; // Delhi, India
 
@@ -146,7 +163,7 @@ export function PatientDoctorSearch({ onTab, onSelectDoctor }: Props) {
           className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold transition ${selectedSpec === null ? 'bg-primary text-white shadow-md' : 'bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100'}`}>
           All
         </button>
-        {SPECIALTIES.map(s => (
+        {specialties.map(s => (
           <button key={s} onClick={() => setSelectedSpec(s)}
             className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold transition whitespace-nowrap ${selectedSpec === s ? 'bg-primary text-white shadow-md' : 'bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100'}`}>
             {s}
@@ -205,11 +222,12 @@ export function PatientDoctorSearch({ onTab, onSelectDoctor }: Props) {
 
       {/* List View */}
       {viewMode === 'list' && (
-        <div className="px-4 py-4 space-y-3 overflow-y-auto flex-1">
+        <div className="px-4 py-4 md:py-6 overflow-y-auto flex-1">
+          <div className="max-w-5xl mx-auto w-full">
           {loading && (
-            <div className="space-y-3">
-              {[1, 2, 3, 4].map(i => (
-                <div key={i} className="bg-white rounded-2xl border border-slate-100 h-28 animate-pulse shadow-sm" />
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {[1, 2, 3, 4, 5, 6].map(i => (
+                <div key={i} className="bg-white rounded-2xl border border-slate-100 h-44 animate-pulse shadow-sm" />
               ))}
             </div>
           )}
@@ -228,10 +246,12 @@ export function PatientDoctorSearch({ onTab, onSelectDoctor }: Props) {
             </div>
           )}
 
-          {!loading && filtered.map(d => {
-            const clinic = d.clinic as Clinic | undefined;
-            return (
-              <div key={d.user_id} className="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm hover:shadow-md transition">
+          {!loading && filtered.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filtered.map(d => {
+                const clinic = d.clinic as Clinic | undefined;
+                return (
+                  <div key={d.user_id} className="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm hover:shadow-md transition flex flex-col justify-between">
                 <div className="flex items-start gap-3.5 mb-3">
                   <div
                     className="h-14 w-14 rounded-2xl flex items-center justify-center text-white font-bold text-lg shrink-0 shadow-inner"
@@ -271,9 +291,12 @@ export function PatientDoctorSearch({ onTab, onSelectDoctor }: Props) {
                 >
                   <Calendar size={16} /> Book Appointment
                 </button>
-              </div>
-            );
-          })}
+                </div>
+                );
+              })}
+            </div>
+          )}
+          </div>
         </div>
       )}
     </div>

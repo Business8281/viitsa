@@ -1,12 +1,12 @@
 import { useEffect, useState, useRef } from 'react';
-import { ChevronLeft, ChevronRight, Check, MessageCircle, Calendar, CalendarPlus, Search, MapPin, Star, Clock, Navigation, SlidersHorizontal, X, Brain, Building2, Stethoscope } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Check, MessageCircle, Calendar, CalendarPlus, Search, MapPin, Star, Clock, Navigation, SlidersHorizontal, X, Brain, Building2, Stethoscope, Users } from 'lucide-react';
 import { db } from '../lib/firebase';
 import { collection, query, where, getDocs, addDoc, doc, getDoc, updateDoc, setDoc, orderBy, limit } from 'firebase/firestore';
 import { usePatientAuth } from '../lib/patientAuth';
 import { sendInstantAppointmentEmail } from '../lib/emailService';
 import { fetchClinicDoctors } from '../lib/doctorService';
 
-import { formatTime, formatDate, whatsappAppointmentConfirmation, localDateISO, formatDobForInput } from '../lib/format';
+import { formatTime, formatDate, whatsappAppointmentConfirmation, localDateISO } from '../lib/format';
 import type { User, Clinic } from '../lib/types';
 import type { PatientTab } from './PatientBottomNav';
 import type { TriageSummary } from '../lib/aiService';
@@ -65,6 +65,8 @@ export function PatientBooking({ onTab, clinic: initialClinic, patientId, aiSumm
   const [bookingError, setBookingError] = useState('');
   const [holidays, setHolidays] = useState<string[]>([]);
   const [source, setSource] = useState('patient');
+  const [relatives, setRelatives] = useState<Array<{ id: string; name: string; relationship: string }>>([]);
+  const [selectedRelativeId, setSelectedRelativeId] = useState<string>('self');
 
   useEffect(() => {
     if (initialClinic) {
@@ -82,7 +84,47 @@ export function PatientBooking({ onTab, clinic: initialClinic, patientId, aiSumm
     const params = new URLSearchParams(window.location.search);
     const s = params.get('source');
     if (s) setSource(s);
+    const relParam = params.get('relativeId');
+    if (relParam) setSelectedRelativeId(relParam);
   }, []);
+
+  // Load linked relatives (sub_patients) so patient can book for Self or any Relative
+  useEffect(() => {
+    const rawPhone = account?.phone || (account as any)?.mobile || '';
+    const cleanPhone = rawPhone.replace(/\D/g, '').slice(-10);
+    if (!cleanPhone) {
+      setRelatives([]);
+      return;
+    }
+    const qSub = query(
+      collection(db, 'sub_patients'),
+      where('parent_phone', 'in', [cleanPhone, `+91${cleanPhone}`, `91${cleanPhone}`])
+    );
+    getDocs(qSub)
+      .then((snap) => {
+        const seen = new Map<string, { id: string; name: string; relationship: string }>();
+        const params = new URLSearchParams(window.location.search);
+        const requestedRelId = params.get('relativeId');
+        snap.docs.forEach((d) => {
+          const data = d.data();
+          const name = String(data.name || data.full_name || '').trim();
+          if (!name) return;
+          const id = data.patient_id || d.id;
+          const dedupKey = `${name.toLowerCase()}_${String(data.dob || '').trim()}`;
+          if (!seen.has(dedupKey) || id === requestedRelId || d.id === requestedRelId) {
+            seen.set(dedupKey, {
+              id: d.id === requestedRelId ? d.id : id,
+              name,
+              relationship: String(data.relationship || 'Relative'),
+            });
+          }
+        });
+        setRelatives(Array.from(seen.values()));
+      })
+      .catch(() => {});
+  }, [account?.phone]);
+
+  const selectedRelative = relatives.find((r) => r.id === selectedRelativeId) || null;
 
   // Clinic search state
   const [clinics, setClinics] = useState<Clinic[]>([]);
@@ -231,12 +273,18 @@ export function PatientBooking({ onTab, clinic: initialClinic, patientId, aiSumm
         return;
       }
       
+      const isForRelative = Boolean(selectedRelative);
+      const targetBookingPatientId = isForRelative ? selectedRelative!.id : effectivePatientId;
+      const targetBookingPatientName = isForRelative ? selectedRelative!.name : (account?.name || null);
+
       const apptRef = doc(collection(db, 'appointments'));
       await setDoc(apptRef, {
         clinic_id: clinic.clinic_id,
-        patient_id: effectivePatientId,
+        patient_id: targetBookingPatientId,
         patient_phone: account?.phone || null,
-        patient_name: account?.name || null,
+        patient_name: targetBookingPatientName,
+        is_sub_patient: isForRelative,
+        ...(isForRelative ? { parent_account_id: effectivePatientId, relationship: selectedRelative!.relationship } : { account_id: effectivePatientId }),
         doctor_id: selectedDoctor.user_id,
         date: iso,
         time_slot: selectedSlot,
@@ -287,6 +335,7 @@ export function PatientBooking({ onTab, clinic: initialClinic, patientId, aiSumm
       <h1 className="text-2xl font-bold text-gray-900 text-center">Appointment Confirmed!</h1>
       <p className="text-sm text-gray-500 text-center mt-1">Your booking has been saved successfully</p>
       <div className="mt-6 bg-white rounded-2xl border border-gray-100 p-5 w-full space-y-3 shadow-sm">
+        <Row label="Patient" value={selectedRelative ? `${selectedRelative.name} (${selectedRelative.relationship})` : (account?.name ?? 'Self')} />
         <Row label="Clinic" value={clinic?.name ?? '—'} />
         <Row label="Doctor" value={selectedDoctor?.name ?? '—'} />
         <Row label="Specialisation" value={selectedDoctor?.specialisation ?? 'General Medicine'} />
@@ -296,7 +345,7 @@ export function PatientBooking({ onTab, clinic: initialClinic, patientId, aiSumm
         {reason && <Row label="Reason" value={reason} />}
       </div>
       <div className="w-full mt-4 space-y-2">
-        <a href={whatsappAppointmentConfirmation(account?.name ?? 'Patient', clinic?.name ?? 'Clinic', formatDate(selectedDate), formatTime(selectedSlot), selectedDoctor?.name ?? 'Doctor')} target="_blank" rel="noopener noreferrer" className="w-full rounded-xl py-3 flex items-center justify-center gap-2 bg-green-500 text-white font-semibold text-sm">
+        <a href={whatsappAppointmentConfirmation(selectedRelative ? selectedRelative.name : (account?.name ?? 'Patient'), clinic?.name ?? 'Clinic', formatDate(selectedDate), formatTime(selectedSlot), selectedDoctor?.name ?? 'Doctor')} target="_blank" rel="noopener noreferrer" className="w-full rounded-xl py-3 flex items-center justify-center gap-2 bg-green-500 text-white font-semibold text-sm">
           <MessageCircle size={16} /> Share on WhatsApp
         </a>
         <button onClick={() => {
@@ -523,7 +572,7 @@ export function PatientBooking({ onTab, clinic: initialClinic, patientId, aiSumm
                 required
                 min={localDateISO(new Date())}
                 className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3.5 focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all outline-none text-gray-900"
-                value={formatDobForInput(selectedDate)}
+                value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
               />
             </div>
@@ -546,6 +595,41 @@ export function PatientBooking({ onTab, clinic: initialClinic, patientId, aiSumm
       {step === 'confirm' && (
         <div className="px-4 py-5 space-y-4">
           <h2 className="text-lg font-bold text-gray-900">Confirm booking</h2>
+          {relatives.length > 0 && (
+            <div className="bg-white rounded-2xl border border-gray-100 p-4 space-y-2.5 shadow-sm">
+              <div className="flex items-center gap-2">
+                <Users size={15} className="text-primary" />
+                <p className="text-xs font-bold text-gray-700 uppercase tracking-wide">Booking For</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedRelativeId('self')}
+                  className={`rounded-xl px-3.5 py-2 text-xs font-bold border transition ${
+                    !selectedRelative
+                      ? 'bg-primary text-white border-primary'
+                      : 'bg-gray-50 text-gray-700 border-gray-200 hover:border-primary/40'
+                  }`}
+                >
+                  Self ({account?.name?.split(' ')[0] || 'Me'})
+                </button>
+                {relatives.map((rel) => (
+                  <button
+                    key={rel.id}
+                    type="button"
+                    onClick={() => setSelectedRelativeId(rel.id)}
+                    className={`rounded-xl px-3.5 py-2 text-xs font-bold border transition capitalize ${
+                      selectedRelative?.id === rel.id
+                        ? 'bg-primary text-white border-primary'
+                        : 'bg-gray-50 text-gray-700 border-gray-200 hover:border-primary/40'
+                    }`}
+                  >
+                    {rel.name} ({rel.relationship})
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {aiSummary && (
             <div className="flex items-center gap-2 bg-[#E1F5EE] rounded-xl px-3 py-2.5">
               <Brain size={16} className="text-primary shrink-0" />
@@ -556,6 +640,7 @@ export function PatientBooking({ onTab, clinic: initialClinic, patientId, aiSumm
             </div>
           )}
           <div className="bg-white rounded-2xl border border-gray-100 p-4 space-y-3 shadow-sm">
+            <Row label="Patient" value={selectedRelative ? `${selectedRelative.name} (${selectedRelative.relationship})` : (account?.name ?? 'Self')} />
             <Row label="Clinic" value={clinic?.name ?? '—'} />
             <Row label="Doctor" value={selectedDoctor?.name ?? '—'} />
             <Row label="Date" value={formatDate(selectedDate)} />
